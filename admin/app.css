@@ -99,3 +99,8 @@ table.kv{width:100%;border-collapse:collapse}table.kv td{padding:8px 8px;border-
   .switcher{width:100%}.switcher select{width:100%}
 }
 @media (prefers-reduced-motion:reduce){#sidebar,.btn{transition:none}}
+.b-hcf{background:#e3f6e9;color:#17803d;border-color:#9fd5b0}
+.b-hold{background:#fff3df;color:#b45309;border-color:#f0cf9a}
+.b-skipped{background:#fff3df;color:#b45309;border-color:#f0cf9a}
+.hostrow{margin:8px 0 6px}
+.domainline{margin:-2px 0 8px;font-size:.9rem}

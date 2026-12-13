@@ -276,10 +276,10 @@
     var list = state.actor.isOwner ? state.sites : state.sites.filter(function (s) { return s.id === state.active; });
     view.innerHTML = '<p class="muted">Every Cloudflare-hosted client site. Open a site to see its backend, or jump straight to its admin login.</p><div class="grid g2">' + list.map(function (s) {
       var h = s.health || {};
-      return '<div class="card site-card"><div class="name"><a href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a></div><div class="tagrow">' + R.badge(s.status || "live") + (s.kind === "commerce" ? R.badge("storefront") : "") + '<span class="badge b-open">' + R.esc(s.kind === "pages-fn" ? "Pages Functions" : s.kind === "commerce" ? "Worker + D1 store" : "Worker + D1") + '</span></div>' +
+      return '<div class="card site-card"><div class="name"><a href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a></div><div class="domainline"><a href="' + R.esc(s.live_url) + '" target="_blank" rel="noopener">' + R.esc(s.live_url.replace(/^https?:\/\//, "").replace(/\/$/, "")) + ' ↗</a></div><div class="tagrow">' + R.badge(s.status || "live") + (s.kind === "commerce" ? R.badge("storefront") : "") + '<span class="badge b-open">' + R.esc(s.kind === "pages-fn" ? "Pages Functions" : s.kind === "commerce" ? "Worker + D1 store" : "Worker + D1") + '</span></div>' +
         '<div class="nums"><div><b>' + (s.new_leads || 0) + '</b><span>new leads</span></div><div><b>' + (s.lead_total != null ? s.lead_total : 0) + '</b><span>total</span></div><div><b>' + (s.spam_total || 0) + '</b><span>spam held</span></div></div>' +
         '<div class="muted">API ' + R.esc(h.api_status != null ? h.api_status : "–") + " · preview " + R.esc(h.preview_status != null ? h.preview_status : "–") + " · domain " + R.esc(h.domain_status != null ? h.domain_status : "–") + '</div>' +
-        '<div class="actions"><a class="btn primary sm" target="_blank" rel="noopener" href="' + R.esc(s.admin_login_url) + '">Admin Login</a><a class="btn sm" href="#/sites/' + R.esc(s.id) + '">Open Backend</a><a class="btn sm" target="_blank" rel="noopener" href="' + R.esc(s.live_url) + '">Live Site</a>' + (s.preview_url ? '<a class="btn sm" target="_blank" rel="noopener" href="' + R.esc(s.preview_url) + '">Preview</a>' : "") + "</div></div>";
+        hostPills(s.hosting) + '<div class="actions"><a class="btn primary sm" target="_blank" rel="noopener" href="' + R.esc(s.live_url) + '" title="Opens the real live domain">Live Site</a><a class="btn sm" href="#/sites/' + R.esc(s.id) + '">Backend Details</a>' + adminBtn(s.admin_login_url, false) + (s.preview_url ? '<a class="btn sm" target="_blank" rel="noopener" href="' + R.esc(s.preview_url) + '">Preview</a>' : "") + "</div></div>";
     }).join("") + "</div>";
   }
 
@@ -287,6 +287,16 @@
     return '<table class="kv"><tbody>' + rows.filter(function (r) { return r; }).map(function (r) { return "<tr><td>" + R.esc(r[0]) + "</td><td>" + (r[2] ? r[1] : R.esc(r[1] == null || r[1] === "" ? "—" : r[1])) + "</td></tr>"; }).join("") + "</tbody></table>";
   }
   function yn(v, yes, no) { return v == null ? '<span class="muted">Not exposed</span>' : v ? '<span class="ok-t">' + R.esc(yes || "Yes") + "</span>" : '<span class="bad-t">' + R.esc(no || "No") + "</span>"; }
+  function adminBtn(url, big) {
+    var c = "btn" + (big ? "" : " sm");
+    if (url) return '<a class="' + c + '" target="_blank" rel="noopener" href="' + R.esc(url) + '" title="Opens this site\'s own backend: ' + R.esc(url) + '">Admin Login</a>';
+    return '<span class="badge b-skipped" title="This site\'s own /admin/ has not been built yet (its repo is separate and was not touched).">Admin not built yet</span>';
+  }
+  function hostPills(h) {
+    if (!h) return '<div class="pillrow"><span class="badge">Host: checking…</span></div>';
+    var cls = h.on_cloudflare ? "b-hcf" : (h.on_kinsta ? "b-hold" : "");
+    return '<div class="pillrow hostrow" title="Live DNS-over-HTTPS lookup of ' + R.esc(h.domain) + ' at ' + R.esc(h.checked_at || "") + '"><span class="badge ' + cls + '">Host: ' + R.esc(h.web_host) + '</span><span class="badge">DNS: ' + R.esc(h.dns_host) + "</span></div>";
+  }
   function link(url, text) { return '<a href="' + R.esc(url) + '" target="_blank" rel="noopener">' + R.esc(text || url) + "</a>"; }
 
   function siteDetail(view, id) {
@@ -305,15 +315,16 @@
     var s = d.site, hs = d.hosting, em = d.email, an = d.analytics, cm = d.commerce, q = d.quick, h = s.health || {};
     var own = q.own_admin && q.own_admin.exists;
     var out = '<p><a href="#/sites">Back to Live Sites</a></p><div class="card site-card"><div class="sect"><div><p class="eyebrow">Site backend</p><div class="name">' + R.esc(s.name) + '</div></div><div class="tagrow">' + R.badge(s.status) + "</div></div>" +
-      '<div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="' + R.esc(own ? q.own_admin.url : q.admin_login_url) + '">Admin Login' + (own ? " (site admin)" : "") + '</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.live_url) + '">Live Site</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.preview_url) + '">Preview</a><a class="btn" href="' + R.esc(q.settings_hash) + '">Settings</a></div>' +
-      (own ? "" : '<p class="muted">This site has no separate admin page. Admin Login opens the CapraFlo admin for this site.</p>') + "</div>";
+      hostPills(d.hosting_live) + '<div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="' + R.esc(q.live_url) + '">Live Site</a>' + adminBtn(own ? q.own_admin.url : q.admin_login_url, true) + '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.preview_url) + '">Preview</a><a class="btn" href="' + R.esc(q.settings_hash) + '">Settings</a></div>' +
+      (own || q.admin_login_url ? "" : '<p class="muted">This site has no separate /admin/ yet. Its repo is separate, so nothing was added there. Leads and settings are still available in this backend.</p>') + "</div>";
     out += '<div class="grid g2"><div class="card"><h2>Hosting &amp; infrastructure</h2>' + kvRows([
       ["Cloudflare Pages project", hs.pages_project],
       ["Preview", link(hs.preview_url) + ' <span class="muted">HTTP ' + R.esc(hs.preview_status) + "</span>", 1],
       ["Live domain", link(hs.live_url, hs.live_domain) + ' <span class="muted">HTTP ' + R.esc(hs.live_status) + (hs.live_server ? " · server " + R.esc(hs.live_server) : "") + "</span>", 1],
       hs.worker.name ? ["Worker", R.esc(hs.worker.name) + " " + (hs.worker.healthy ? '<span class="ok-t">/health OK</span>' : '<span class="bad-t">/health ' + R.esc(hs.worker.health_status) + "</span>"), 1] : ["Runtime", R.esc(hs.worker.note) + (hs.worker.functions_probe != null ? " Functions probe: HTTP " + R.esc(hs.worker.functions_probe) + "." : ""), 1],
       ["D1 database", hs.d1.name + " (" + hs.d1.id + ")"],
-      ["DNS host", hs.dns.host + (hs.dns.ns.length ? " · " + hs.dns.ns.slice(0, 2).join(", ") : "")],
+      ["DNS host", (d.hosting_live ? d.hosting_live.dns_host : hs.dns.host) + ((d.hosting_live ? d.hosting_live.ns : hs.dns.ns).length ? " · " + (d.hosting_live ? d.hosting_live.ns : hs.dns.ns).slice(0, 2).join(", ") : "")],
+      ["Live web host", d.hosting_live ? d.hosting_live.web_host + (d.hosting_live.a.length ? " · " + d.hosting_live.a.join(", ") : "") : "Unknown"],
       ["Cloudflare", yn(hs.live_on_cloudflare, "Live domain is served through Cloudflare", "Live domain is not on Cloudflare yet"), 1],
     ]) + "</div>";
     var sf = em.spam_filter;
@@ -349,7 +360,7 @@
     out += '<div class="grid g2"><div class="card"><h2>Recent leads</h2>' + (em.recent_leads.length ? '<table class="t"><tbody>' + em.recent_leads.map(function (l) { return '<tr><td>' + R.esc(l.name || "(no name)") + "</td><td>" + R.badge(l.status) + "</td><td>" + R.esc(dt(l.created_at)) + "</td></tr>"; }).join("") + "</tbody></table>" : '<p class="muted">No leads yet.</p>') + '<p><a href="#/leads" data-jump="' + R.esc(s.id) + '">Open leads</a></p></div>' +
       '<div class="card"><h2>Recent email log</h2>' + (em.recent_email.length ? '<table class="t"><tbody>' + em.recent_email.map(function (e) { return "<tr><td>" + R.esc(e.recipient) + "<br><span class=\"muted\">" + R.esc(e.subject || e.template || "") + "</span></td><td>" + R.badge(e.status) + "</td><td>" + R.esc(dt(e.created_at)) + "</td></tr>"; }).join("") + "</tbody></table>" : '<p class="muted">Nothing sent yet.</p>') + "</div></div>";
 
-    out += '<div class="card"><h2>Quick actions</h2><div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="' + R.esc(own ? q.own_admin.url : q.admin_login_url) + '">Admin Login</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.live_url) + '">Live Domain</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.preview_url) + '">Live Preview</a><a class="btn" href="' + R.esc(q.settings_hash) + '">Jump to Settings</a>' +
+    out += '<div class="card"><h2>Quick actions</h2><div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="' + R.esc(q.live_url) + '">Live Domain</a>' + adminBtn(own ? q.own_admin.url : q.admin_login_url, true) + '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.preview_url) + '">Live Preview</a><a class="btn" href="' + R.esc(q.settings_hash) + '">Jump to Settings</a>' +
       (q.cf.worker ? '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.worker) + '">Cloudflare Worker</a>' : "") + '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.pages) + '">Cloudflare Pages</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.d1) + '">Cloudflare D1</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.email) + '">Email Service</a></div></div>';
     view.innerHTML = out;
     $$("[data-jump]", view).forEach(function (a) { a.onclick = function () { if (state.actor.isOwner) state.active = a.getAttribute("data-jump"); }; });
