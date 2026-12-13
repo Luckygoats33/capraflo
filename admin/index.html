@@ -4,16 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>CapraFlo Sites</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F6B4A'/%3E%3Cpath d='M8 22V10h4.2c2.7 0 4.3 1.4 4.3 3.6 0 2.3-1.6 3.7-4.3 3.7H11v4.7H8zm3-7.2h1c1.2 0 1.9-.6 1.9-1.5S13.2 12 12 12H11v2.8zM18 22l3.4-12H25l3.4 12h-3.1l-.5-2h-3.2l-.5 2H18zm4.2-4.4h2.1L23.2 13l-1 4.6z' fill='white'/%3E%3C/svg%3E">
+<title>CapraFlo Sites admin</title>
+<link rel="icon" href="../logo.jpeg" type="image/jpeg">
+<link rel="apple-touch-icon" href="../logo.jpeg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div id="login" class="login hidden">
   <form id="loginForm" class="login-card">
-    <p class="brand-mark">CapraFlo</p>
-    <p class="brand-sub">Sites</p>
+    <div class="login-brand"><img src="../logo.jpeg" width="34" height="34" alt=""><span>Capra<span class="brand-em">Flo</span></span></div>
+    <p class="brand-sub">Sites admin</p>
     <label>Email<input type="email" id="loginEmail" required autocomplete="username"></label>
     <button class="btn primary" type="submit" id="magicBtn">Email me a sign-in link</button>
     <p class="muted">The link opens this admin at capraflo.com. It works once. A <code>?site=</code> on the address locks a client to their site.</p>
@@ -21,7 +25,7 @@
     <p id="loginMsg" class="msg" role="status"></p>
   </form>
   <form id="reqForm" class="login-card hidden">
-    <p class="brand-mark">CapraFlo</p>
+    <div class="login-brand"><img src="../logo.jpeg" width="34" height="34" alt=""><span>Capra<span class="brand-em">Flo</span></span></div>
     <p class="brand-sub">Request access</p>
     <label>Your name<input type="text" id="reqName" required minlength="2" maxlength="100" autocomplete="name"></label>
     <label>Email<input type="email" id="reqEmail" required maxlength="200" autocomplete="email"></label>
@@ -43,8 +47,8 @@
   <aside id="sidebar" aria-label="Admin navigation">
     <div class="brand">
       <button type="button" id="navClose" class="nav-close" aria-label="Close menu">✕</button>
-      <p class="brand-mark">CapraFlo</p>
-      <small>Sites</small>
+      <a class="brandlink" href="#/overview"><img src="../logo.jpeg" width="34" height="34" alt=""><span>Capra<span class="brand-em">Flo</span></span></a>
+      <small>Sites admin</small>
     </div>
     <nav id="nav" aria-label="Admin sections"></nav>
     <div class="side-foot"><span id="whoami"></span><button class="btn ghost sm" id="logoutBtn" type="button">Sign out</button></div>

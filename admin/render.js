@@ -68,7 +68,7 @@
     return '<span class="badge b-down">' + esc(code) + "</span>";
   }
 
-  var KIND = { "custom-domain": "Custom domain", "github-pages": "GitHub Pages", external: "External host", "repo-only": "Repo only" };
+  var KIND = { "custom-domain": "Custom domain", "github-pages": "GitHub Pages", external: "External host", "cloudflare-pages": "Cloudflare Pages", "repo-only": "Repo only" };
   function kindBadge(kind) { return '<span class="badge b-' + esc(kind) + '">' + esc(KIND[kind] || kind) + "</span>"; }
 
   function filterDevSites(list, q, kind, vis) {

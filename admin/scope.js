@@ -68,7 +68,7 @@
       ["settings", "Settings"],
       ["team", "Team"],
     ];
-    if (isOwner(actor)) { items.push(["sites", "Sites"]); items.push(["dev-sites", "Dev Sites"]); }
+    if (isOwner(actor)) { items.push(["sites", "Live Sites"]); items.push(["dev-sites", "Dev Sites"]); }
     return items;
   }
 
