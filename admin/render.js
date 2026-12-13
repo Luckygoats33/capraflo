@@ -51,5 +51,36 @@
     return '<span class="badge b-' + esc(key) + '">' + esc(status || "") + "</span>";
   }
 
-  root.CFRender = { esc: esc, fill: fill, renderEmail: renderEmail, renderSwitcher: renderSwitcher, renderNav: renderNav, badge: badge };
+  function ago(v) {
+    if (!v) return "";
+    var t = Date.parse(v); if (!t) return "";
+    var d = Math.max(0, Date.now() - t), m = Math.floor(d / 60000);
+    if (m < 60) return (m || 1) + "m ago";
+    var h = Math.floor(m / 60); if (h < 48) return h + "h ago";
+    var days = Math.floor(h / 24); if (days < 60) return days + "d ago";
+    return Math.floor(days / 30) + "mo ago";
+  }
+
+  function httpBadge(code) {
+    if (code == null) return '<span class="badge b-pending">checking</span>';
+    if (code >= 200 && code < 400) return '<span class="badge b-ok">' + esc(code) + " OK</span>";
+    if (code === 0) return '<span class="badge b-down">no response</span>';
+    return '<span class="badge b-down">' + esc(code) + "</span>";
+  }
+
+  var KIND = { "custom-domain": "Custom domain", "github-pages": "GitHub Pages", external: "External host", "repo-only": "Repo only" };
+  function kindBadge(kind) { return '<span class="badge b-' + esc(kind) + '">' + esc(KIND[kind] || kind) + "</span>"; }
+
+  function filterDevSites(list, q, kind, vis) {
+    var needle = String(q || "").toLowerCase();
+    return (list || []).filter(function (d) {
+      if (kind && d.kind !== kind) return false;
+      if (vis === "private" && !d.private) return false;
+      if (vis === "public" && d.private) return false;
+      if (!needle) return true;
+      return (d.name + " " + d.repo + " " + (d.custom_domain || "") + " " + (d.live_url || "") + " " + (d.description || "")).toLowerCase().indexOf(needle) >= 0;
+    });
+  }
+
+  root.CFRender = { ago: ago, httpBadge: httpBadge, kindBadge: kindBadge, filterDevSites: filterDevSites, esc: esc, fill: fill, renderEmail: renderEmail, renderSwitcher: renderSwitcher, renderNav: renderNav, badge: badge };
 })(typeof window !== "undefined" ? window : globalThis);

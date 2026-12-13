@@ -12,7 +12,7 @@
   var DEMO = !API || demoFlag != null;
   var SESSION_KEY = "capraflo.session";
 
-  var state = { actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", token: "" };
+  var state = { devSites: null, devMsg: "", actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", token: "" };
 
   function toast(m) {
     var t = $("#toast");
@@ -77,8 +77,8 @@
     var parts = (location.hash || "#/overview").replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     var id = decodeURIComponent(parts[1] || "");
-    if (name === "sites" && !state.actor.isOwner) name = "overview";
-    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Sites" };
+    if ((name === "sites" || name === "dev-sites") && !state.actor.isOwner) name = "overview";
+    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Sites", "dev-sites": "Dev Sites" };
     paintShell(titles[name] || "CapraFlo");
     var view = $("#view");
     if (name === "leads" && id) leadDetail(id);
@@ -91,6 +91,7 @@
     else if (name === "settings") settings(view);
     else if (name === "team") team(view);
     else if (name === "sites") sites(view);
+    else if (name === "dev-sites") devSites(view);
     else overview(view);
     setNav(false);
   }
@@ -99,8 +100,15 @@
     var rows = state.actor.isOwner && state.active === "all" ? state.sites : state.sites.filter(function (s) { return s.id === state.active; });
     view.innerHTML = '<div class="grid g3">' + rows.map(function (s) {
       var n = unreadFor(s.id);
-      return '<a class="card stat" href="#/leads" data-jump="' + R.esc(s.id) + '"><div class="l">' + R.esc(s.name) + "</div><div class=\"v\">" + n + '</div><div class="muted">new leads</div></a>';
-    }).join("") + "</div>" + (state.actor.isOwner ? '<p class="muted">All sites use the same admin at capraflo.com/admin/. Pick a site in the switcher to work inside it.</p>' : '<p class="muted">You are signed in to ' + R.esc(siteName(state.active)) + " only.</p>");
+      var h = s.health || {};
+      var status = s.status || (DEMO ? "live" : "");
+      var spam = s.spam_total != null ? s.spam_total : state.leads.filter(function (l) { return l.site_id === s.id && l.status === "spam"; }).length;
+      var total = s.lead_total != null ? s.lead_total : state.leads.filter(function (l) { return l.site_id === s.id; }).length;
+      return '<div class="card stat site-card"><div class="name">' + R.esc(s.name) + '</div><div class="tagrow">' + (status ? R.badge(status) : "") + (h.api_ok === false ? "" : "") + (s.kind === "commerce" ? R.badge("storefront") : "") + '</div>' +
+        '<div class="nums"><div><b>' + n + "</b><span>new leads</span></div><div><b>" + total + "</b><span>total</span></div><div><b>" + spam + "</b><span>spam held</span></div></div>" +
+        '<div class="muted">API ' + (h.api_status != null ? R.esc(h.api_status) : "–") + " · preview " + (h.preview_status != null ? R.esc(h.preview_status) : "–") + " · domain " + (h.domain_status != null ? R.esc(h.domain_status) : "–") + "</div>" +
+        '<div class="links"><a href="#/leads" data-jump="' + R.esc(s.id) + '">Leads</a>' + (s.preview_url ? '<a href="' + R.esc(s.preview_url) + '" target="_blank" rel="noopener">Preview</a>' : "") + '<a href="https://' + R.esc(s.domain) + '" target="_blank" rel="noopener">' + R.esc(s.domain) + "</a></div></div>";
+    }).join("") + "</div>" + (state.actor.isOwner ? '<p class="muted">All sites use the same admin at capraflo.com/admin/. Pick a site in the switcher to work inside it. Your GitHub dev sites are on the Dev Sites tab.</p>' : '<p class="muted">You are signed in to ' + R.esc(siteName(state.active)) + " only.</p>");
     $$("[data-jump]").forEach(function (a) {
       a.onclick = function () { if (state.actor.isOwner) state.active = a.getAttribute("data-jump"); };
     });
@@ -188,9 +196,9 @@
     var siteId = activeSiteId();
     view.innerHTML = '<div class="card"><h2>Site settings</h2>' + (siteId ? "" : '<p class="muted">Choose one site to edit settings. The email layout is edited with its template variables on the Templates screen.</p>') +
       (rows.length ? '<table class="t"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>' + rows.map(function (s) {
-        return "<tr><td data-label=\"Key\">" + R.esc(s.key) + "</td><td data-label=\"Value\"><input data-set=\"" + R.esc(s.site_id) + ":" + R.esc(s.key) + "\" value=\"" + R.esc(s.value) + "\"></td></tr>";
+        return "<tr><td data-label=\"Key\">" + R.esc(s.key) + "</td><td data-label=\"Value\">" + (s.readonly ? R.esc(s.value) : "<input data-set=\"" + R.esc(s.site_id) + ":" + R.esc(s.key) + "\" value=\"" + R.esc(s.value) + "\">") + "</td></tr>";
       }).join("") + "</tbody></table>" : "") +
-      (siteId && state.actor && !staffLocked() ? '<div class="row"><button class="btn primary" id="saveSet" type="button">Save settings</button></div>' : "") + "</div>";
+      (siteId && state.actor && !staffLocked() && rows.some(function (s) { return !s.readonly; }) ? '<div class="row"><button class="btn primary" id="saveSet" type="button">Save settings</button></div>' : "") + "</div>";
     var btn = $("#saveSet");
     if (btn) btn.onclick = function () {
       $$("[data-set]").forEach(function (input) {
@@ -226,8 +234,8 @@
 
   function sites(view) {
     if (!state.actor.isOwner) { view.innerHTML = ""; return; }
-    view.innerHTML = '<div class="card"><p class="muted">Every site’s admin address stays <b>https://capraflo.com/admin/</b>. Hub origins stay on the allow list so this portal can call the admin functions.</p><table class="t"><thead><tr><th>Site</th><th>Domain</th><th>From</th><th>Notify</th><th>Active</th></tr></thead><tbody>' + state.sites.map(function (s) {
-      return "<tr><td data-label=\"Site\"><b>" + R.esc(s.name) + "</b><br><span class=\"muted\">" + R.esc(s.id) + "</span></td><td data-label=\"Domain\"><input data-f=\"domain\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.domain) + "\"></td><td data-label=\"From\"><input data-f=\"email_from\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.email_from) + "\"></td><td data-label=\"Notify\"><input data-f=\"notify_email\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.notify_email) + "\"></td><td data-label=\"Active\">" + (s.is_active ? "Yes" : "No") + "</td></tr>";
+    view.innerHTML = '<div class="card"><p class="muted">Every site’s admin address stays <b>https://capraflo.com/admin/</b>. Hub origins stay on the allow list so this portal can call the admin functions.</p><table class="t"><thead><tr><th>Site</th><th>Domain</th><th>From</th><th>Notify</th><th>Status</th></tr></thead><tbody>' + state.sites.map(function (s) {
+      return "<tr><td data-label=\"Site\"><b>" + R.esc(s.name) + "</b><br><span class=\"muted\">" + R.esc(s.id) + "</span></td><td data-label=\"Domain\"><input data-f=\"domain\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.domain) + "\"></td><td data-label=\"From\"><input data-f=\"email_from\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.email_from) + "\"></td><td data-label=\"Notify\"><input data-f=\"notify_email\" data-id=\"" + R.esc(s.id) + "\" value=\"" + R.esc(s.notify_email) + "\"></td><td data-label=\"Status\">" + R.badge(s.status || (s.is_active ? "live" : "off")) + (s.preview_url ? '<br><a href="' + R.esc(s.preview_url) + '" target="_blank" rel="noopener">Preview</a>' : "") + "</td></tr>";
     }).join("") + '</tbody></table><button class="btn primary" id="saveSites" type="button">Save sites</button></div>';
     $("#saveSites").onclick = function () {
       state.sites.forEach(function (s) {
@@ -237,6 +245,46 @@
       });
       toast("Sites saved");
     };
+  }
+
+  function loadDevSites(force) {
+    if (DEMO) {
+      state.devSites = [
+        { repo: "cats-meow-rescue", name: "Cat's Meow Cat Rescue", repo_url: "https://github.com/Luckygoats33/cats-meow-rescue", live_url: "https://luckygoats33.github.io/cats-meow-rescue/", kind: "github-pages", private: false, pushed_at: new Date().toISOString(), http_status: 200 },
+        { repo: "callunc", name: "Call Unc Cards", repo_url: "https://github.com/Luckygoats33/callunc", live_url: "https://cards.callunc.com/", custom_domain: "cards.callunc.com", kind: "custom-domain", private: false, pushed_at: new Date().toISOString(), http_status: 200 },
+      ];
+      return Promise.resolve();
+    }
+    if (state.devSites && !force) return Promise.resolve();
+    return api("/api/admin/dev-sites").then(function (d) {
+      state.devSites = d.dev_sites || [];
+      state.devMsg = d.pending_checks ? "Checking " + d.pending_checks + " sites in the background. Hit Refresh in a moment." : "";
+    });
+  }
+
+  function devSites(view) {
+    view.innerHTML = '<div class="card"><p class="muted">Loading your GitHub sites…</p></div>';
+    loadDevSites(false).then(function () { drawDevSites(view); }).catch(function (e) { view.innerHTML = '<div class="card"><p class="muted">' + R.esc(e.message || "Could not load dev sites.") + "</p></div>"; });
+  }
+
+  function drawDevSites(view) {
+    var list = state.devSites || [];
+    var q = "", kind = "", vis = "";
+    var counts = { total: list.length, custom: list.filter(function (d) { return d.kind === "custom-domain"; }).length, pages: list.filter(function (d) { return d.kind === "github-pages"; }).length };
+    view.innerHTML = '<div class="grid g3"><div class="card stat"><div class="l">GitHub sites</div><div class="v">' + counts.total + '</div><div class="muted">under Luckygoats33</div></div><div class="card stat"><div class="l">Custom domains</div><div class="v">' + counts.custom + '</div><div class="muted">live on their own domain</div></div><div class="card stat"><div class="l">GitHub Pages</div><div class="v">' + counts.pages + '</div><div class="muted">github.io previews</div></div></div>' +
+      '<div class="card"><div class="filters"><input id="dq" type="search" placeholder="Search name, repo or domain" aria-label="Search dev sites"><select id="dk" aria-label="Type"><option value="">All types</option><option value="custom-domain">Custom domain</option><option value="github-pages">GitHub Pages</option><option value="external">External host</option><option value="repo-only">Repo only</option></select><select id="dv" aria-label="Visibility"><option value="">Public + private</option><option value="public">Public</option><option value="private">Private</option></select><button class="btn sm" id="dr" type="button">Refresh</button></div><p class="muted" id="dm">' + R.esc(state.devMsg || "") + '</p><div id="dl"></div></div>';
+    function draw() {
+      var rows = R.filterDevSites(list, q, kind, vis);
+      $("#dl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Live site</th><th>Type</th><th>Status</th><th>Updated</th><th>Repo</th></tr></thead><tbody>' + rows.map(function (d) {
+        var live = d.live_url ? '<a href="' + R.esc(d.live_url) + '" target="_blank" rel="noopener">Open site</a><span class="dev-sub">' + R.esc(d.live_url.replace(/^https?:\/\//, "").replace(/\/$/, "")) + "</span>" : '<span class="muted">No live URL</span>';
+        return '<tr><td data-label="Site"><span class="dev-name">' + R.esc(d.name) + '</span><span class="dev-sub">' + R.esc(d.repo) + (d.in_cloudflare_tab ? " · also on Cloudflare tab" : "") + '</span></td><td data-label="Live site">' + live + '</td><td data-label="Type">' + R.kindBadge(d.kind) + (d.private ? " " + R.badge("private") : "") + '</td><td data-label="Status">' + (d.live_url ? R.httpBadge(d.http_status) : "") + '</td><td data-label="Updated" title="' + R.esc(dt(d.pushed_at)) + '">' + R.esc(R.ago(d.pushed_at)) + '<br><span class="muted">' + R.esc(dt(d.pushed_at)) + '</span></td><td data-label="Repo"><a href="' + R.esc(d.repo_url) + '" target="_blank" rel="noopener">GitHub</a></td></tr>';
+      }).join("") + "</tbody></table>" : '<p class="muted">No sites match.</p>';
+    }
+    $("#dq").oninput = function () { q = $("#dq").value; draw(); };
+    $("#dk").onchange = function () { kind = $("#dk").value; draw(); };
+    $("#dv").onchange = function () { vis = $("#dv").value; draw(); };
+    $("#dr").onclick = function () { $("#dm").textContent = "Refreshing…"; loadDevSites(true).then(function () { drawDevSites(view); }).catch(function (e) { toast(e.message || String(e)); }); };
+    draw();
   }
 
   function api(path, options) {
