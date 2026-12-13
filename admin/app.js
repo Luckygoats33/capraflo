@@ -2,16 +2,17 @@
 (function () {
   "use strict";
   var C = window.CAPRAFLO_SITES || {};
-  var anonKey = C.SUPABASE_ANON_KEY || C.SUPABASE_KEY || "";
   var S = window.CFScope;
   var R = window.CFRender;
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var params = new URLSearchParams(location.search);
   var demoFlag = params.get("demo");
-  var DEMO = !C.SUPABASE_URL || demoFlag != null;
+  var API = String(C.API_BASE_URL || "").replace(/\/$/, "");
+  var DEMO = !API || demoFlag != null;
+  var SESSION_KEY = "capraflo.session";
 
-  var state = { actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", sb: null };
+  var state = { actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", token: "" };
 
   function toast(m) {
     var t = $("#toast");
@@ -238,13 +239,22 @@
     };
   }
 
+  function api(path, options) {
+    var opts = options || {};
+    var headers = { "content-type": "application/json" };
+    if (state.token) headers.authorization = "Bearer " + state.token;
+    return fetch(API + path, { method: opts.method || "GET", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        return data;
+      });
+    });
+  }
+
   function act(body, silent) {
     var done = function () { if (!silent) { toast("Saved"); route(); } };
     if (DEMO) { applyDemo(body); done(); return; }
-    state.sb.functions.invoke("admin-action", { body: body }).then(function (res) {
-      if (res.error || (res.data && res.data.error)) throw res.error || new Error(res.data.error);
-      return reloadLive();
-    }).then(function () { if (!silent) toast("Saved"); route(); }).catch(function (e) { toast(e.message || String(e)); });
+    api("/api/admin/action", { method: "POST", body: body }).then(function () { return reloadLive(); }).then(function () { if (!silent) toast("Saved"); route(); }).catch(function (e) { toast(e.message || String(e)); });
   }
 
   function applyDemo(body) {
@@ -326,76 +336,77 @@
     }
   }
 
+  function applySession(data) {
+    state.actor = data.admin;
+    state.sites = data.sites || [];
+    state.leads = data.leads || [];
+    state.subscribers = data.subscribers || [];
+    state.templates = data.templates || [];
+    state.log = data.email_log || [];
+    state.settings = data.settings || [];
+    state.team = data.team || [];
+    state.requests = data.requests || [];
+    if (!state.actor || !state.actor.memberships || !state.actor.memberships.length) throw new Error("This account is not on the team.");
+    var model = S.switcherModel(state.actor, sitesWithUnread(), params.get("site"));
+    state.active = model.activeId;
+  }
+
   function reloadLive() {
-    var sb = state.sb;
-    return Promise.all([
-      sb.from("sites").select("*").order("name"),
-      sb.from("admins").select("*"),
-      sb.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(500),
-      sb.from("subscribers").select("*").order("created_at", { ascending: false }).limit(500),
-      sb.from("email_templates").select("*"),
-      sb.from("email_log").select("*").order("created_at", { ascending: false }).limit(200),
-      sb.from("settings").select("*"),
-      sb.from("admin_requests").select("*").order("created_at", { ascending: false }),
-    ]).then(function (parts) {
-      parts.forEach(function (p) { if (p.error) throw p.error; });
-      state.sites = parts[0].data || [];
-      state.team = parts[1].data || [];
-      state.leads = parts[2].data || [];
-      state.subscribers = parts[3].data || [];
-      state.templates = parts[4].data || [];
-      state.log = parts[5].data || [];
-      state.settings = parts[6].data || [];
-      state.requests = parts[7].data || [];
-      var user = state.sessionUser;
-      state.actor = S.actorFromRows(user, state.team);
-      if (!state.actor.memberships.length) throw new Error("This account is not on the team.");
-      var model = S.switcherModel(state.actor, sitesWithUnread(), params.get("site"));
-      state.active = model.activeId;
-    });
+    var site = state.actor && state.actor.isOwner && state.active && state.active !== "all" ? state.active : (params.get("site") || "");
+    var query = site ? "?site_id=" + encodeURIComponent(site) : "";
+    return api("/api/admin/bootstrap" + query).then(applySession);
+  }
+
+  function remember(token) {
+    state.token = token;
+    try { sessionStorage.setItem(SESSION_KEY, token); } catch (e) { /* private mode */ }
   }
 
   function bootLive() {
-    state.sb = window.supabase.createClient(C.SUPABASE_URL, anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
-    state.sb.auth.getSession().then(function (res) {
-      var session = res.data.session;
-      if (!session) return showLogin("");
-      state.sessionUser = session.user;
-      return reloadLive().then(route).catch(function (e) { showLogin(e.message || "Could not open the admin."); });
-    });
     $("#loginForm").onsubmit = function (e) {
       e.preventDefault();
-      state.sb.auth.signInWithPassword({ email: $("#loginEmail").value.trim(), password: $("#loginPass").value }).then(function (res) {
-        if (res.error) throw res.error;
-        state.sessionUser = res.data.user;
-        return reloadLive();
-      }).then(route).catch(function (err) { $("#loginMsg").textContent = err.message || String(err); });
-    };
-    $("#magicBtn").onclick = function () {
-      var site = $("#reqSite").value.trim() || params.get("site") || "";
-      fetch(C.SUPABASE_URL + "/functions/v1/admin-signin-link", {
+      var site = params.get("site") || "";
+      fetch(API + "/api/admin/signin-link", {
         method: "POST",
-        headers: { "content-type": "application/json", apikey: anonKey, authorization: "Bearer " + anonKey },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: $("#loginEmail").value.trim(), site_id: site || undefined }),
       }).then(function (r) { return r.json(); }).then(function (b) { $("#loginMsg").textContent = b.message || b.error || "Check your email."; }).catch(function (err) { $("#loginMsg").textContent = err.message; });
     };
     $("#reqForm").onsubmit = function (e) {
       e.preventDefault();
-      fetch(C.SUPABASE_URL + "/functions/v1/admin-request-access", {
+      fetch(API + "/api/admin/request-access", {
         method: "POST",
-        headers: { "content-type": "application/json", apikey: anonKey, authorization: "Bearer " + anonKey },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: $("#reqName").value, email: $("#reqEmail").value, site_id: $("#reqSite").value.trim(), requested_role: $("#reqRole").value, website: $("#reqWebsite").value }),
       }).then(function (r) { return r.json(); }).then(function (b) { $("#reqMsg").textContent = b.message || b.error || "Sent."; }).catch(function (err) { $("#reqMsg").textContent = err.message; });
     };
+    var magic = params.get("token");
+    if (magic) {
+      api("/api/admin/verify-token", { method: "POST", body: { token: magic } }).then(function (data) {
+        remember(data.token);
+        params.delete("token");
+        history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
+        return reloadLive();
+      }).then(route).catch(function (e) { showLogin(e.message || "This sign-in link is invalid or has expired."); });
+      return;
+    }
+    try { state.token = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) { state.token = ""; }
+    if (!state.token) return showLogin("");
+    reloadLive().then(route).catch(function () { state.token = ""; showLogin("Sign in again to continue."); });
   }
 
   $("#reqOpen").onclick = function () { $("#loginForm").classList.add("hidden"); $("#reqForm").classList.remove("hidden"); };
   $("#reqBack").onclick = function () { $("#reqForm").classList.add("hidden"); $("#loginForm").classList.remove("hidden"); };
   $("#logoutBtn").onclick = function () {
-    if (state.sb) state.sb.auth.signOut();
-    state.actor = null;
-    if (DEMO) { params.delete("demo"); history.replaceState(null, "", location.pathname); }
-    showLogin("Signed out.");
+    var finish = function () {
+      state.token = "";
+      state.actor = null;
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* private mode */ }
+      if (DEMO) { params.delete("demo"); history.replaceState(null, "", location.pathname); }
+      showLogin("Signed out.");
+    };
+    if (!DEMO && state.token) api("/api/admin/logout", { method: "POST", body: {} }).then(finish, finish);
+    else finish();
   };
   $("#menuBtn").onclick = function () { setNav(true); };
   $("#navClose").onclick = function () { setNav(false); };

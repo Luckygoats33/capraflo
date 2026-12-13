@@ -15,10 +15,8 @@
     <p class="brand-mark">CapraFlo</p>
     <p class="brand-sub">Sites</p>
     <label>Email<input type="email" id="loginEmail" required autocomplete="username"></label>
-    <label>Password<input type="password" id="loginPass" autocomplete="current-password"></label>
-    <button class="btn primary" type="submit">Sign in</button>
-    <button class="btn ghost" type="button" id="magicBtn">Email me a sign-in link</button>
-    <p class="muted">The sign-in link opens this admin at capraflo.com. A <code>?site=</code> on the address locks a client to their site.</p>
+    <button class="btn primary" type="submit" id="magicBtn">Email me a sign-in link</button>
+    <p class="muted">The link opens this admin at capraflo.com. It works once. A <code>?site=</code> on the address locks a client to their site.</p>
     <button class="btn ghost" type="button" id="reqOpen">Request access</button>
     <p id="loginMsg" class="msg" role="status"></p>
   </form>
@@ -62,7 +60,6 @@
   </div>
 </div>
 <div id="toast" role="status"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="./config.js"></script>
 <script src="./scope.js"></script>
 <script src="./render.js"></script>
