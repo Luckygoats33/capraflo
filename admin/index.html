@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>CapraFlo Sites</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F6B4A'/%3E%3Cpath d='M8 22V10h4.2c2.7 0 4.3 1.4 4.3 3.6 0 2.3-1.6 3.7-4.3 3.7H11v4.7H8zm3-7.2h1c1.2 0 1.9-.6 1.9-1.5S13.2 12 12 12H11v2.8zM18 22l3.4-12H25l3.4 12h-3.1l-.5-2h-3.2l-.5 2H18zm4.2-4.4h2.1L23.2 13l-1 4.6z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<div id="login" class="login hidden">
+  <form id="loginForm" class="login-card">
+    <p class="brand-mark">CapraFlo</p>
+    <p class="brand-sub">Sites</p>
+    <label>Email<input type="email" id="loginEmail" required autocomplete="username"></label>
+    <label>Password<input type="password" id="loginPass" autocomplete="current-password"></label>
+    <button class="btn primary" type="submit">Sign in</button>
+    <button class="btn ghost" type="button" id="magicBtn">Email me a sign-in link</button>
+    <p class="muted">The sign-in link opens this admin at capraflo.com. A <code>?site=</code> on the address locks a client to their site.</p>
+    <button class="btn ghost" type="button" id="reqOpen">Request access</button>
+    <p id="loginMsg" class="msg" role="status"></p>
+  </form>
+  <form id="reqForm" class="login-card hidden">
+    <p class="brand-mark">CapraFlo</p>
+    <p class="brand-sub">Request access</p>
+    <label>Your name<input type="text" id="reqName" required minlength="2" maxlength="100" autocomplete="name"></label>
+    <label>Email<input type="email" id="reqEmail" required maxlength="200" autocomplete="email"></label>
+    <label>Site slug<input type="text" id="reqSite" required maxlength="80" autocomplete="off" spellcheck="false" placeholder="goatarma"></label>
+    <label>Role
+      <select id="reqRole">
+        <option value="staff">Staff</option>
+        <option value="admin">Admin</option>
+      </select>
+    </label>
+    <div class="hp" aria-hidden="true"><label>Website<input type="text" id="reqWebsite" tabindex="-1" autocomplete="off"></label></div>
+    <button class="btn primary" type="submit" id="reqBtn">Send request</button>
+    <button class="btn ghost" type="button" id="reqBack">Back to sign in</button>
+    <p class="muted">An owner, or an admin of that site, reviews the request. You have no access until it is approved.</p>
+    <p id="reqMsg" class="msg" role="status"></p>
+  </form>
+</div>
+<div id="app" class="hidden">
+  <aside id="sidebar" aria-label="Admin navigation">
+    <div class="brand">
+      <button type="button" id="navClose" class="nav-close" aria-label="Close menu">✕</button>
+      <p class="brand-mark">CapraFlo</p>
+      <small>Sites</small>
+    </div>
+    <nav id="nav" aria-label="Admin sections"></nav>
+    <div class="side-foot"><span id="whoami"></span><button class="btn ghost sm" id="logoutBtn" type="button">Sign out</button></div>
+  </aside>
+  <div id="navBackdrop" class="nav-backdrop" hidden></div>
+  <div id="main">
+    <header id="topbar">
+      <button id="menuBtn" class="btn ghost sm" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span class="burger" aria-hidden="true"></span></button>
+      <h1 id="pageTitle" tabindex="-1">Overview</h1>
+      <div id="switcher"></div>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="./config.js"></script>
+<script src="./scope.js"></script>
+<script src="./render.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
