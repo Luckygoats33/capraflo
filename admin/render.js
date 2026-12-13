@@ -39,11 +39,27 @@
     return '<label class="switcher">Site <select id="siteSwitcher" aria-label="Switch site">' + opts + "</select></label>";
   }
 
+  var ICONS = {
+    overview: '<path d="M2.5 13.5h11"/><path d="M4 11V7.5"/><path d="M8 11V4"/><path d="M12 11V9"/>',
+    sites: '<circle cx="8" cy="8" r="5.75"/><path d="M2.25 8h11.5"/><path d="M8 2.25c1.6 1.6 2.4 3.5 2.4 5.75S9.6 12.15 8 13.75C6.4 12.15 5.6 10.25 5.6 8S6.4 3.85 8 2.25Z"/>',
+    "dev-sites": '<path d="m5.5 5-3 3 3 3"/><path d="m10.5 5 3 3-3 3"/><path d="m9 3.5-2 9"/>',
+    leads: '<path d="M2.5 4.5h11v7h-11z"/><path d="m2.5 5 5.5 4 5.5-4"/>',
+    subscribers: '<circle cx="6" cy="6" r="2.25"/><path d="M2.25 13c.4-2 1.9-3.25 3.75-3.25S9.35 11 9.75 13"/><path d="M10.5 4a2.25 2.25 0 0 1 0 4.25"/><path d="M12 9.9c.95.5 1.55 1.6 1.75 3.1"/>',
+    templates: '<rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/>',
+    "email-log": '<path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/>',
+    settings: '<circle cx="8" cy="8" r="2"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"/>',
+    team: '<circle cx="8" cy="5.75" r="2.5"/><path d="M3.25 13.5c.5-2.4 2.4-3.75 4.75-3.75s4.25 1.35 4.75 3.75"/>',
+  };
+  function navIcon(id) { return '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[id] || "") + "</svg>"; }
   function renderNav(items, active) {
-    return items.map(function (item) {
+    var out = "", group = null;
+    items.forEach(function (item) {
+      var g = item[2] || "";
+      if (g !== group) { if (group !== null) out += "</div>"; out += '<div class="nav-group">' + (g ? '<div class="nav-label">' + esc(g) + "</div>" : ""); group = g; }
       var on = item[0] === active ? ' class="active" aria-current="page"' : "";
-      return '<a href="#/' + item[0] + '" data-nav="' + item[0] + '"' + on + ">" + esc(item[1]) + "</a>";
-    }).join("");
+      out += '<a href="#/' + item[0] + '" data-nav="' + item[0] + '"' + on + ">" + navIcon(item[0]) + "<span>" + esc(item[1]) + "</span></a>";
+    });
+    return out + (group !== null ? "</div>" : "");
   }
 
   function badge(status) {
@@ -69,6 +85,7 @@
   }
 
   var KIND = { "custom-domain": "Custom domain", "github-pages": "GitHub Pages", external: "External host", "cloudflare-pages": "Cloudflare Pages", "repo-only": "Repo only" };
+  function kindLabel(kind) { return KIND[kind] || kind; }
   function kindBadge(kind) { return '<span class="badge b-' + esc(kind) + '">' + esc(KIND[kind] || kind) + "</span>"; }
 
   function filterDevSites(list, q, kind, vis) {
@@ -82,5 +99,5 @@
     });
   }
 
-  root.CFRender = { ago: ago, httpBadge: httpBadge, kindBadge: kindBadge, filterDevSites: filterDevSites, esc: esc, fill: fill, renderEmail: renderEmail, renderSwitcher: renderSwitcher, renderNav: renderNav, badge: badge };
+  root.CFRender = { ago: ago, httpBadge: httpBadge, kindBadge: kindBadge, kindLabel: kindLabel, filterDevSites: filterDevSites, esc: esc, fill: fill, renderEmail: renderEmail, renderSwitcher: renderSwitcher, renderNav: renderNav, badge: badge };
 })(typeof window !== "undefined" ? window : globalThis);

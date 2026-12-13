@@ -59,17 +59,17 @@
   }
 
   function navItems(actor) {
-    var items = [
-      ["overview", "Overview"],
-      ["leads", "Leads"],
-      ["subscribers", "Subscribers"],
-      ["templates", "Templates"],
-      ["email-log", "Email log"],
-      ["settings", "Settings"],
-      ["team", "Team"],
-    ];
-    if (isOwner(actor)) { items.push(["sites", "Live Sites"]); items.push(["dev-sites", "Dev Sites"]); }
-    return items;
+    var owner = isOwner(actor);
+    var items = [["overview", "Overview", "Sites"]];
+    if (owner) { items.push(["sites", "Live Sites", "Sites"]); items.push(["dev-sites", "Dev Sites", "Sites"]); }
+    return items.concat([
+      ["leads", "Leads", "Inbox"],
+      ["subscribers", "Subscribers", "Inbox"],
+      ["templates", "Templates", "Email"],
+      ["email-log", "Email log", "Email"],
+      ["settings", "Settings", "Workspace"],
+      ["team", "Team", "Workspace"],
+    ]);
   }
 
   root.CFScope = {

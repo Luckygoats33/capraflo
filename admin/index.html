@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="../logo.jpeg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
 </head>
 <body>
@@ -47,18 +47,19 @@
   <aside id="sidebar" aria-label="Admin navigation">
     <div class="brand">
       <button type="button" id="navClose" class="nav-close" aria-label="Close menu">✕</button>
-      <a class="brandlink" href="#/overview"><img src="../logo.jpeg" width="34" height="34" alt=""><span>Capra<span class="brand-em">Flo</span></span></a>
-      <small>Sites admin</small>
+      <a class="brandlink" href="#/overview"><img src="../logo.jpeg" width="28" height="28" alt=""><span>Capra<span class="brand-em">Flo</span></span></a>
+      <small>Admin</small>
     </div>
     <nav id="nav" aria-label="Admin sections"></nav>
-    <div class="side-foot"><span id="whoami"></span><button class="btn ghost sm" id="logoutBtn" type="button">Sign out</button></div>
+    <div class="side-foot"><div class="who"><span class="av" id="whoAv" aria-hidden="true"></span><span id="whoami"></span></div><button class="btn ghost xs" id="logoutBtn" type="button">Sign out</button></div>
   </aside>
   <div id="navBackdrop" class="nav-backdrop" hidden></div>
   <div id="main">
     <header id="topbar">
       <button id="menuBtn" class="btn ghost sm" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span class="burger" aria-hidden="true"></span></button>
-      <h1 id="pageTitle" tabindex="-1">Overview</h1>
+      <div class="tb-title"><h1 id="pageTitle" tabindex="-1">Overview</h1><span id="pageSub"></span></div>
       <div id="switcher"></div>
+      <div id="tbRight"></div>
     </header>
     <main id="view"></main>
   </div>

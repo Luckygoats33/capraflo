@@ -12,7 +12,7 @@
   var DEMO = !API || demoFlag != null;
   var SESSION_KEY = "capraflo.session";
 
-  var state = { settingsData: null, devTab: "active", devSites: null, devMsg: "", actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", token: "" };
+  var state = { refresh: null, liveF: null, devF: null, settingsData: null, devTab: "active", devSites: null, devMsg: "", actor: null, sites: [], leads: [], subscribers: [], templates: [], log: [], settings: [], team: [], requests: [], active: "all", token: "" };
 
   function toast(m) {
     var t = $("#toast");
@@ -59,17 +59,39 @@
     $("#loginMsg").textContent = msg || "";
   }
 
-  function paintShell(title) {
-    var model = S.switcherModel(state.actor, sitesWithUnread(), state.actor && state.actor.isOwner ? state.active : state.active);
+  var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1 };
+  var ICON_REFRESH = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>';
+  function paintShell(title, name) {
+    var model = S.switcherModel(state.actor, sitesWithUnread(), state.active);
     state.active = model.activeId || state.active;
     $("#pageTitle").textContent = title;
-    $("#switcher").innerHTML = R.renderSwitcher(model);
-    $("#nav").innerHTML = R.renderNav(S.navItems(state.actor), (location.hash || "#/overview").split("/")[1] || "overview");
-    $("#whoami").textContent = state.actor ? state.actor.email + (state.actor.isOwner ? " · owner" : "") : "";
+    $("#pageSub").textContent = "";
+    var dash = !!DASH_PAGES[name];
+    $("#switcher").innerHTML = dash && model.mode === "owner" ? "" : R.renderSwitcher(model);
+    $("#tbRight").innerHTML = dash ? '<span class="tb-meta tnum" id="tbMeta"></span><button class="btn sm" id="tbRefresh" type="button">' + ICON_REFRESH + "<span>Refresh</span></button>" : "";
+    $("#nav").innerHTML = R.renderNav(S.navItems(state.actor), name === "leads" || name === "templates" ? name : (location.hash || "#/overview").replace(/^#\/?/, "").split("/")[0] || "overview");
+    var email = state.actor ? state.actor.email : "";
+    $("#whoAv").textContent = (email.charAt(0) || "?").toUpperCase();
+    $("#whoami").innerHTML = '<span class="who-e" title="' + R.esc(email) + '">' + R.esc(email) + '</span><span class="who-r">' + (state.actor && state.actor.isOwner ? "Owner" : "Site admin") + "</span>";
     var sw = $("#siteSwitcher");
     if (sw) sw.onchange = function () { state.active = sw.value; route(); };
+    var rb = $("#tbRefresh");
+    if (rb) rb.onclick = function () {
+      if (!state.refresh) return;
+      rb.disabled = true; rb.classList.add("spin");
+      Promise.resolve(state.refresh()).catch(function (e) { toast(e.message || String(e)); }).then(function () { var b = $("#tbRefresh"); if (b) { b.disabled = false; b.classList.remove("spin"); } });
+    };
     $("#app").classList.remove("hidden");
     $("#login").classList.add("hidden");
+  }
+  function setMeta(text) { var m = $("#tbMeta"); if (m) m.textContent = text || ""; }
+  function setSub(text) { var m = $("#pageSub"); if (m) m.textContent = text || ""; }
+  function liveRefresh() { return DEMO ? Promise.resolve(route()) : reloadLive().then(route); }
+  function checkedAt(list) {
+    var t = 0;
+    list.forEach(function (s) { var v = Date.parse((s.hosting && s.hosting.checked_at) || (s.health && s.health.checked_at) || ""); if (v > t) t = v; });
+    if (!t) return "";
+    try { return "Checked " + new Date(t).toLocaleTimeString("en-US", { timeZone: C.TZ || "America/Los_Angeles", hour: "numeric", minute: "2-digit", timeZoneName: "short" }); } catch (e) { return ""; }
   }
 
   function route() {
@@ -79,8 +101,10 @@
     var id = decodeURIComponent(parts[1] || "");
     if ((name === "sites" || name === "dev-sites") && !state.actor.isOwner) name = "overview";
     var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites" };
-    paintShell(titles[name] || "CapraFlo");
+    state.refresh = null;
+    paintShell(titles[name] || "Overview", id && name === "sites" ? "site-detail" : name);
     var view = $("#view");
+    view.className = DASH_PAGES[name] && !id ? "wide" : "";
     if (name === "leads" && id) leadDetail(id);
     else if (name === "templates" && id) templateEditor(id);
     else if (name === "sites" && id) siteDetail(view, id);
@@ -97,24 +121,144 @@
     setNav(false);
   }
 
-  function overview(view) {
-    var rows = state.actor.isOwner && state.active === "all" ? state.sites : state.sites.filter(function (s) { return s.id === state.active; });
-    view.innerHTML = '<div class="grid g3">' + rows.map(function (s) {
-      var n = unreadFor(s.id);
-      var h = s.health || {};
-      var status = s.status || (DEMO ? "live" : "");
-      var spam = s.spam_total != null ? s.spam_total : state.leads.filter(function (l) { return l.site_id === s.id && l.status === "spam"; }).length;
-      var total = s.lead_total != null ? s.lead_total : state.leads.filter(function (l) { return l.site_id === s.id; }).length;
-      return '<div class="card stat site-card"><div class="name"><a href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a></div><div class="tagrow">' + (status ? R.badge(status) : "") + (h.api_ok === false ? "" : "") + (s.kind === "commerce" ? R.badge("storefront") : "") + '</div>' +
-        '<div class="nums"><div><b>' + n + "</b><span>new leads</span></div><div><b>" + total + "</b><span>total</span></div><div><b>" + spam + "</b><span>spam held</span></div></div>" +
-        '<div class="muted">API ' + (h.api_status != null ? R.esc(h.api_status) : "–") + " · preview " + (h.preview_status != null ? R.esc(h.preview_status) : "–") + " · domain " + (h.domain_status != null ? R.esc(h.domain_status) : "–") + "</div>" +
-        '<div class="links"><a href="#/sites/' + R.esc(s.id) + '">Backend</a><a href="#/leads" data-jump="' + R.esc(s.id) + '">Leads</a>' + (s.preview_url ? '<a href="' + R.esc(s.preview_url) + '" target="_blank" rel="noopener">Preview</a>' : "") + '<a href="https://' + R.esc(s.domain) + '" target="_blank" rel="noopener">' + R.esc(s.domain) + "</a></div></div>";
-    }).join("") + "</div>" + (state.actor.isOwner ? '<p class="muted">All sites use the same admin at capraflo.com/admin/. Pick a site in the switcher to work inside it. Your GitHub dev sites are on the Dev Sites tab.</p>' : '<p class="muted">You are signed in to ' + R.esc(siteName(state.active)) + " only.</p>");
-    $$("[data-jump]").forEach(function (a) {
-      a.onclick = function () { if (state.actor.isOwner) state.active = a.getAttribute("data-jump"); };
+  // ---------- Shared helpers for Overview, Live Sites and Dev Sites (all values come from the admin API) ----------
+  var PALETTE = { "Cloudflare Pages": "#f38020", "Cloudflare (proxied)": "#f6a85a", "Cloudflare DNS": "#f38020", Kinsta: "#6e56cf", "GitHub Pages": "#57606a", Squarespace: "#27272a", "Squarespace DNS": "#27272a", "AWS Route 53": "#0284c7", "Domain.com": "#0d9488", "Google Domains / Squarespace": "#4285f4", "No A record": "#cbd5e1", "custom-domain": "#16a34a", "github-pages": "#57606a", "cloudflare-pages": "#f38020", external: "#6e56cf", "repo-only": "#cbd5e1" };
+  var SPARE = ["#2563eb", "#a855f7", "#db2777", "#65a30d", "#94a3b8", "#0891b2"];
+  function colorFor(label) {
+    if (PALETTE[label]) return PALETTE[label];
+    var h = 0; String(label).split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; });
+    return SPARE[h % SPARE.length];
+  }
+  function tally(list, fn) {
+    var m = {};
+    list.forEach(function (x) { var k = fn(x) || "Unknown"; m[k] = (m[k] || 0) + 1; });
+    return Object.keys(m).map(function (k) { return { label: k, n: m[k], color: colorFor(k) }; }).sort(function (a, b) { return b.n - a.n || a.label.localeCompare(b.label); });
+  }
+  function pct(n, d) { return d ? Math.round((n / d) * 100) + "%" : "0%"; }
+  function hostOf(s) { return s.hosting ? s.hosting.web_host : "Not checked"; }
+  function dnsOf(s) { return s.hosting ? s.hosting.dns_host : "Not checked"; }
+  function okCode(c) { return c >= 200 && c < 400; }
+  function migrated(s) { return !!(s.hosting && s.hosting.on_cloudflare); }
+  function bareUrl(u) { return String(u || "").replace(/^https?:\/\//, "").replace(/\/$/, ""); }
+  function initials(name) {
+    var w = String(name || "").replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+    return ((w[0] || "?").charAt(0) + (w[1] ? w[1].charAt(0) : "")).toUpperCase();
+  }
+  function fav(name, color) { return '<span class="fav' + (color ? "" : " fav-n") + '"' + (color ? ' style="--c:' + R.esc(color) + '"' : "") + ' aria-hidden="true">' + R.esc(initials(name)) + "</span>"; }
+  function pill(label, display) { return '<span class="badge pill"><i style="background:' + colorFor(label) + '"></i>' + R.esc(display || label) + "</span>"; }
+  var ARROW = '<svg class="ext" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5h5v5"/><path d="M9.5 2.5 3 9"/></svg>';
+  var SEARCH = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.75"/><path d="m10.5 10.5 3 3"/></svg>';
+  function ext(url, text, cls) { return '<a class="lnk' + (cls ? " " + cls : "") + '" href="' + R.esc(url) + '" target="_blank" rel="noopener">' + text + ARROW + "</a>"; }
+  function searchBox(id, ph, val) { return '<label class="search">' + SEARCH + '<input id="' + id + '" type="search" placeholder="' + R.esc(ph) + '" aria-label="' + R.esc(ph) + '" value="' + R.esc(val || "") + '" autocomplete="off" spellcheck="false"></label>'; }
+  function statusDot(kind, text, tip) { return '<span class="st st-' + kind + '"' + (tip ? ' data-tip="' + R.esc(tip) + '"' : "") + "><i></i>" + R.esc(text) + "</span>"; }
+  function code(v) { return v == null ? "–" : v === 0 ? "no response" : String(v); }
+  function siteStatus(s) {
+    var h = s.health || {};
+    var k = s.status || "live";
+    return statusDot(k, k === "live" ? "Live" : k === "degraded" ? "Degraded" : "Down", "Live domain " + code(h.domain_status) + " · Preview " + code(h.preview_status) + " · Backend " + (h.api_ok ? "healthy" : code(h.api_status)));
+  }
+  function httpStatus(c) {
+    if (c == null) return statusDot("pending", "Checking");
+    if (c === 0) return statusDot("down", "No response");
+    return statusDot(okCode(c) ? "live" : "down", String(c), "HTTP " + c);
+  }
+  function httpDot(c) {
+    var k = c == null ? "pending" : okCode(c) ? "live" : "down";
+    var t = c == null ? "Not checked yet" : c === 0 ? "No response" : "HTTP " + c;
+    return '<span class="st st-' + k + ' st-only" data-tip="' + t + '" aria-label="' + t + '"><i></i><span class="st-c tnum">' + (c == null ? "–" : c === 0 ? "ERR" : c) + "</span></span>";
+  }
+  function chipRow(group, label, rows, cur, total, labelFn) {
+    return '<div class="chipgroup" role="group" aria-label="Filter by ' + R.esc(label) + '"><span class="cg-l">' + R.esc(label) + '</span><button class="chip' + (!cur ? " on" : "") + '" data-f="' + group + '" data-v="" type="button" aria-pressed="' + !cur + '">All <span class="n">' + total + "</span></button>" + rows.map(function (r) {
+      var on = cur === r.label;
+      return '<button class="chip' + (on ? " on" : "") + '" data-f="' + group + '" data-v="' + R.esc(r.label) + '" type="button" aria-pressed="' + on + '">' + (r.color ? '<i style="background:' + r.color + '"></i>' : "") + R.esc(labelFn ? labelFn(r.label) : r.label) + ' <span class="n">' + r.n + "</span></button>";
+    }).join("") + "</div>";
+  }
+  function rowLinks(root) {
+    $$("tr[data-href]", root).forEach(function (tr) {
+      tr.onclick = function (e) { if (e.target.closest("a,button,input,select")) return; location.hash = tr.getAttribute("data-href"); };
     });
   }
+  function emptyRow(text) { return '<div class="empty"><p>' + R.esc(text) + "</p></div>"; }
 
+  // ---------- Charts (inline SVG) ----------
+  function donut(rows, total, center) {
+    var r = 54, C = 2 * Math.PI * r, off = 0, gap = rows.length > 1 ? 2.5 : 0;
+    var segs = rows.map(function (x) {
+      var len = total ? (x.n / total) * C : 0;
+      var s = '<circle class="seg" r="' + r + '" cx="70" cy="70" fill="none" stroke="' + x.color + '" stroke-width="14" stroke-dasharray="' + Math.max(0.01, len - gap).toFixed(2) + " " + C.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" data-tip="' + R.esc(x.label + " · " + x.n + " of " + total + " (" + pct(x.n, total) + ")") + '"></circle>';
+      off += len; return s;
+    }).join("");
+    return '<svg class="donut" viewBox="0 0 140 140" role="img" aria-label="' + R.esc(rows.map(function (x) { return x.label + " " + x.n; }).join(", ")) + '"><circle r="' + r + '" cx="70" cy="70" fill="none" class="track" stroke-width="14"></circle><g transform="rotate(-90 70 70)">' + segs + '</g><text x="70" y="69" class="dn-v" text-anchor="middle">' + total + '</text><text x="70" y="88" class="dn-l" text-anchor="middle">' + R.esc(center) + "</text></svg>";
+  }
+  function legend(rows, total) {
+    return '<ul class="legend">' + rows.map(function (x) {
+      return '<li data-tip="' + R.esc(x.label + " · " + x.n + " of " + total) + '"><i style="background:' + x.color + '"></i><span class="lg-l">' + R.esc(x.label) + '</span><b class="tnum">' + x.n + '</b><em class="tnum">' + pct(x.n, total) + "</em></li>";
+    }).join("") + "</ul>";
+  }
+  function bars(rows, total, frac) {
+    return '<ul class="bars">' + rows.map(function (x) {
+      var w = total ? Math.max(x.n ? 3 : 0, (x.n / total) * 100) : 0;
+      return '<li data-tip="' + R.esc(x.label + " · " + x.n + " of " + total + " (" + pct(x.n, total) + ")") + '"><div class="bar-top"><span class="bar-l">' + (frac ? "" : '<i style="background:' + x.color + '"></i>') + R.esc(x.label) + '</span><span class="tnum bar-v">' + (frac ? "<b>" + x.n + "</b>/" + total : "<b>" + x.n + "</b> · " + pct(x.n, total)) + '</span></div><div class="bar-track"><span class="bar-fill" style="width:' + w.toFixed(1) + "%;background:" + x.color + '"></span></div></li>';
+    }).join("") + "</ul>";
+  }
+  function chartCard(title, sub, body, cls) { return '<section class="card chart' + (cls ? " " + cls : "") + '"><header class="ch-h"><h2>' + R.esc(title) + "</h2>" + (sub ? '<span class="ch-s">' + R.esc(sub) + "</span>" : "") + "</header>" + body + "</section>"; }
+  function kpi(label, value, sub, tone) { return '<div class="kpi"><div class="kpi-l">' + (tone ? '<i class="tone tone-' + tone + '"></i>' : "") + R.esc(label) + '</div><div class="kpi-v tnum">' + value + '</div><div class="kpi-s">' + sub + "</div></div>"; }
+  var CHECK = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg>';
+  var CROSS = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h6"/></svg>';
+  function ck(v, text) { return '<span class="ck ck-' + (v ? "y" : "n") + '"><span class="ck-i">' + (v ? CHECK : CROSS) + "</span>" + R.esc(text) + "</span>"; }
+
+  function overview(view) {
+    var list = state.actor.isOwner ? state.sites.slice() : state.sites.filter(function (s) { return s.id === state.active; });
+    var total = list.length;
+    var onCf = list.filter(migrated).length;
+    var rest = list.filter(function (s) { return !migrated(s); });
+    var hosts = tally(list, hostOf), dns = tally(list, dnsOf);
+    var restHosts = tally(rest, hostOf).map(function (r) { return r.label + " " + r.n; }).join(" · ");
+    var h = function (s) { return s.health || {}; };
+    var domainOk = list.filter(function (s) { return okCode(h(s).domain_status); }).length;
+    var prevOk = list.filter(function (s) { return okCode(h(s).preview_status); }).length;
+    var apiOk = list.filter(function (s) { return !!h(s).api_ok; }).length;
+    state.refresh = liveRefresh;
+    setSub(total + (total === 1 ? " live site" : " live sites"));
+    setMeta(checkedAt(list));
+    if (!total) { view.innerHTML = '<section class="card">' + emptyRow("No live sites yet.") + "</section>"; return; }
+    var html = '<div class="kpis">' +
+      kpi("Live sites", total, "Client sites on CapraFlo") +
+      kpi("On Cloudflare Pages", onCf, pct(onCf, total) + " migrated", "ok") +
+      kpi("Other hosts", rest.length, rest.length ? R.esc(restHosts) : "Nothing left to move", rest.length ? "warn" : "ok") +
+      (state.actor.isOwner ? kpi("Dev sites", '<span id="kDev">–</span>', '<span id="kDevS">Loading GitHub sites…</span>', "blue") : kpi("Live domain", domainOk === total ? "Up" : "Down", "HTTP probe", domainOk === total ? "ok" : "bad")) +
+      "</div>";
+    html += '<div class="charts">' +
+      chartCard("Web host", "Where each domain is served", '<div class="donut-wrap">' + donut(hosts, total, total === 1 ? "site" : "sites") + legend(hosts, total) + "</div>") +
+      chartCard("DNS provider", "Authoritative nameservers", bars(dns, total)) +
+      chartCard("Health checks", "Live HTTP probes", bars([
+        { label: "Live domain responding", n: domainOk, color: "#16a34a" },
+        { label: "Preview responding", n: prevOk, color: "#16a34a" },
+        { label: "Backend healthy", n: apiOk, color: "#16a34a" },
+      ], total, true)) + "</div>";
+    var segOrder = list.slice().sort(function (a, b) { return (migrated(b) - migrated(a)) || a.name.localeCompare(b.name); });
+    var rowsOrder = list.slice().sort(function (a, b) { return (migrated(a) - migrated(b)) || a.name.localeCompare(b.name); });
+    html += '<section class="card chart cutover"><header class="ch-h"><div><h2>Cloudflare cutover</h2><span class="ch-s">DNS on Cloudflare and the domain served by Cloudflare Pages</span></div><div class="cut-n tnum"><b>' + onCf + "</b><span>of " + total + " · " + pct(onCf, total) + "</span></div></header>" +
+      '<div class="segbar" role="img" aria-label="' + onCf + " of " + total + ' sites migrated">' + segOrder.map(function (s) { return '<span class="' + (migrated(s) ? "ok" : "warn") + '" data-tip="' + R.esc(s.name + " · " + hostOf(s) + " / " + dnsOf(s)) + '"></span>'; }).join("") + "</div>" +
+      '<div class="seg-legend"><span><i class="ok"></i>Migrated</span><span><i class="warn"></i>Still on old host</span></div>' +
+      '<table class="t matrix"><thead><tr><th>Site</th><th>Web host</th><th>DNS on Cloudflare</th><th>Served by Pages</th><th>Live domain</th><th>Backend</th></tr></thead><tbody>' + rowsOrder.map(function (s) {
+        var hs = s.hosting || {};
+        return '<tr class="click" data-href="#/sites/' + R.esc(s.id) + '"><td data-label="Site"><div class="cell-site">' + fav(s.name, s.brand_color) + '<div class="cs-t"><span class="dev-name">' + R.esc(s.name) + '</span><span class="dev-sub mono">' + R.esc(s.domain) + "</span></div></div></td>" +
+          '<td data-label="Web host">' + pill(hostOf(s)) + "</td>" +
+          '<td data-label="DNS on Cloudflare">' + ck(dnsOf(s) === "Cloudflare DNS", dnsOf(s) === "Cloudflare DNS" ? "Yes" : dnsOf(s)) + "</td>" +
+          '<td data-label="Served by Pages">' + ck(hs.web_host === "Cloudflare Pages", hs.web_host === "Cloudflare Pages" ? "Yes" : "No") + "</td>" +
+          '<td data-label="Live domain">' + ck(okCode(h(s).domain_status), code(h(s).domain_status)) + "</td>" +
+          '<td data-label="Backend">' + ck(!!h(s).api_ok, h(s).api_ok ? "Healthy" : code(h(s).api_status)) + "</td></tr>";
+      }).join("") + "</tbody></table></section>";
+    view.innerHTML = html;
+    rowLinks(view);
+    if (state.actor.isOwner) loadDevSites(false).then(function () {
+      var k = $("#kDev"), ks = $("#kDevS"); if (!k || !ks) return;
+      var act = (state.devSites || []).filter(function (d) { return d.state !== "archived"; });
+      k.textContent = act.length;
+      ks.textContent = act.filter(function (d) { return d.kind === "custom-domain"; }).length + " on custom domains";
+    }).catch(function () { var ks = $("#kDevS"); if (ks) ks.textContent = "Could not load"; });
+  }
   function leads(view) {
     var rows = scoped(state.leads);
     var q = "";
@@ -273,14 +417,37 @@
   }
 
   function sites(view) {
-    var list = state.actor.isOwner ? state.sites : state.sites.filter(function (s) { return s.id === state.active; });
-    view.innerHTML = '<p class="muted">Every Cloudflare-hosted client site. Open a site to see its backend, or jump straight to its admin login.</p><div class="grid g2">' + list.map(function (s) {
-      var h = s.health || {};
-      return '<div class="card site-card"><div class="name"><a href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a></div><div class="domainline"><a href="' + R.esc(s.live_url) + '" target="_blank" rel="noopener">' + R.esc(s.live_url.replace(/^https?:\/\//, "").replace(/\/$/, "")) + ' ↗</a></div><div class="tagrow">' + R.badge(s.status || "live") + (s.kind === "commerce" ? R.badge("storefront") : "") + '<span class="badge b-open">' + R.esc(s.kind === "pages-fn" ? "Pages Functions" : s.kind === "commerce" ? "Worker + D1 store" : "Worker + D1") + '</span></div>' +
-        '<div class="nums"><div><b>' + (s.new_leads || 0) + '</b><span>new leads</span></div><div><b>' + (s.lead_total != null ? s.lead_total : 0) + '</b><span>total</span></div><div><b>' + (s.spam_total || 0) + '</b><span>spam held</span></div></div>' +
-        '<div class="muted">API ' + R.esc(h.api_status != null ? h.api_status : "–") + " · preview " + R.esc(h.preview_status != null ? h.preview_status : "–") + " · domain " + R.esc(h.domain_status != null ? h.domain_status : "–") + '</div>' +
-        hostPills(s.hosting) + '<div class="actions"><a class="btn primary sm" target="_blank" rel="noopener" href="' + R.esc(s.live_url) + '" title="Opens the real live domain">Live Site</a><a class="btn sm" href="#/sites/' + R.esc(s.id) + '">Backend Details</a>' + adminBtn(s.admin_login_url, false) + (s.preview_url ? '<a class="btn sm" target="_blank" rel="noopener" href="' + R.esc(s.preview_url) + '">Preview</a>' : "") + "</div></div>";
-    }).join("") + "</div>";
+    var all = (state.actor.isOwner ? state.sites : state.sites.filter(function (s) { return s.id === state.active; })).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var f = state.liveF || (state.liveF = { q: "", host: "", dns: "" });
+    var hosts = tally(all, hostOf), dns = tally(all, dnsOf);
+    if (f.host && !hosts.some(function (r) { return r.label === f.host; })) f.host = "";
+    if (f.dns && !dns.some(function (r) { return r.label === f.dns; })) f.dns = "";
+    state.refresh = liveRefresh;
+    setSub(all.length + (all.length === 1 ? " site" : " sites") + " · " + all.filter(migrated).length + " on Cloudflare Pages");
+    setMeta(checkedAt(all));
+    view.innerHTML = '<section class="panel"><div class="toolbar"><div class="tb-row">' + searchBox("sq", "Search sites or domains", f.q) + '<span class="tb-sp"></span><span class="tb-count tnum" id="sc"></span></div><div class="tb-row">' + chipRow("host", "Host", hosts, f.host, all.length) + chipRow("dns", "DNS", dns, f.dns, all.length) + '</div></div><div class="tbl" id="sl"></div></section>';
+    function draw() {
+      var needle = f.q.trim().toLowerCase();
+      var rows = all.filter(function (s) {
+        if (f.host && hostOf(s) !== f.host) return false;
+        if (f.dns && dnsOf(s) !== f.dns) return false;
+        return !needle || (s.name + " " + s.domain + " " + s.id + " " + hostOf(s) + " " + dnsOf(s)).toLowerCase().indexOf(needle) >= 0;
+      });
+      $("#sc").textContent = rows.length === all.length ? all.length + " sites" : rows.length + " of " + all.length;
+      $("#sl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Status</th><th>Host</th><th>DNS</th><th>Live site</th><th>Admin</th><th class="chev-h"><span class="sr">Details</span></th></tr></thead><tbody>' + rows.map(function (s) {
+        return '<tr class="click" data-href="#/sites/' + R.esc(s.id) + '"><td data-label="Site"><div class="cell-site">' + fav(s.name, s.brand_color) + '<div class="cs-t"><a class="dev-name" href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a><span class="dev-sub mono">' + R.esc(s.domain) + "</span></div></div></td>" +
+          '<td data-label="Status">' + siteStatus(s) + "</td>" +
+          '<td data-label="Host">' + pill(hostOf(s)) + "</td>" +
+          '<td data-label="DNS">' + pill(dnsOf(s)) + "</td>" +
+          '<td data-label="Live site">' + ext(s.live_url, "Open site") + "</td>" +
+          '<td data-label="Admin">' + (s.admin_login_url ? ext(s.admin_login_url, "Admin login") : '<span class="muted" data-tip="This site\'s own /admin/ has not been built yet">Not built</span>') + "</td>" +
+          '<td class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></td></tr>';
+      }).join("") + "</tbody></table>" : emptyRow("No sites match these filters.");
+      rowLinks(view);
+    }
+    $("#sq").oninput = function () { f.q = $("#sq").value; draw(); };
+    $$("[data-f]", view).forEach(function (c) { c.onclick = function () { f[c.getAttribute("data-f")] = c.getAttribute("data-v"); sites(view); }; });
+    draw();
   }
 
   function kvRows(rows) {
@@ -293,9 +460,8 @@
     return '<span class="badge b-skipped" title="This site\'s own /admin/ has not been built yet (its repo is separate and was not touched).">Admin not built yet</span>';
   }
   function hostPills(h) {
-    if (!h) return '<div class="pillrow"><span class="badge">Host: checking…</span></div>';
-    var cls = h.on_cloudflare ? "b-hcf" : (h.on_kinsta ? "b-hold" : "");
-    return '<div class="pillrow hostrow" title="Live DNS-over-HTTPS lookup of ' + R.esc(h.domain) + ' at ' + R.esc(h.checked_at || "") + '"><span class="badge ' + cls + '">Host: ' + R.esc(h.web_host) + '</span><span class="badge">DNS: ' + R.esc(h.dns_host) + "</span></div>";
+    if (!h) return '<div class="pillrow"><span class="badge pill">Host: checking…</span></div>';
+    return '<div class="pillrow hostrow" title="Live DNS-over-HTTPS lookup of ' + R.esc(h.domain) + " at " + R.esc(h.checked_at || "") + '">' + pill(h.web_host, "Host: " + h.web_host) + pill(h.dns_host, "DNS: " + h.dns_host) + "</div>";
   }
   function link(url, text) { return '<a href="' + R.esc(url) + '" target="_blank" rel="noopener">' + R.esc(text || url) + "</a>"; }
 
@@ -393,31 +559,44 @@
     api("/api/admin/dev-sites/state", { method: "POST", body: { repo: d.repo, action: action } }).then(done).catch(function (e) { toast(e.message || String(e)); });
   }
 
+  var SV = function (p) { return '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
+  var I_REPO = SV('<path d="M6 12.5c-2.5.8-2.5-1.3-3.5-1.5"/><path d="M10 14v-2.2c0-.7.1-1.1-.4-1.5 1.7-.2 3.4-.8 3.4-3.6 0-.8-.3-1.5-.8-2 .1-.3.3-1.1-.1-2 0 0-.6-.2-2.1.8a7 7 0 0 0-3.8 0C4.7 2.5 4 2.7 4 2.7c-.4.9-.2 1.7-.1 2-.5.5-.8 1.2-.8 2 0 2.8 1.7 3.4 3.4 3.6-.4.4-.4.8-.4 1.5V14"/>');
+  var I_ARCHIVE = SV('<rect x="2" y="3" width="12" height="3" rx="1"/><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6"/><path d="M6.5 9h3"/>');
+  var I_RESTORE = SV('<path d="M3 8a5 5 0 1 0 1.5-3.5"/><path d="M3 2.5V5h2.5"/>');
+  var I_TRASH = SV('<path d="M2.5 4.5h11"/><path d="M6 4.5V3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v1.5"/><path d="M4 4.5l.6 8.1a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.1"/></svg>'.replace("</svg>", ""));
   function drawDevSites(view) {
     var all = state.devSites || [];
     var tab = state.devTab || "active";
-    var q = "", kind = "", vis = "";
+    var f = state.devF || (state.devF = { q: "", kind: "", vis: "" });
     var active = all.filter(function (d) { return d.state !== "archived"; }), archived = all.filter(function (d) { return d.state === "archived"; });
     var list = tab === "archived" ? archived : active;
-    var counts = { total: active.length, custom: active.filter(function (d) { return d.kind === "custom-domain"; }).length, pages: active.filter(function (d) { return d.kind === "github-pages"; }).length };
-    view.innerHTML = '<div class="grid g3"><div class="card stat"><div class="l">GitHub sites</div><div class="v">' + counts.total + '</div><div class="muted">active under Luckygoats33</div></div><div class="card stat"><div class="l">Custom domains</div><div class="v">' + counts.custom + '</div><div class="muted">live on their own domain</div></div><div class="card stat"><div class="l">GitHub Pages</div><div class="v">' + counts.pages + '</div><div class="muted">github.io previews</div></div></div>' +
-      '<div class="card"><div class="chips"><button class="chip' + (tab === "active" ? " on" : "") + '" data-tab="active" type="button">Active (' + active.length + ')</button><button class="chip' + (tab === "archived" ? " on" : "") + '" data-tab="archived" type="button">Archived (' + archived.length + ')</button></div>' +
-      '<div class="filters"><input id="dq" type="search" placeholder="Search name, repo or domain" aria-label="Search dev sites"><select id="dk" aria-label="Type"><option value="">All types</option><option value="custom-domain">Custom domain</option><option value="github-pages">GitHub Pages</option><option value="cloudflare-pages">Cloudflare Pages</option><option value="external">External host</option><option value="repo-only">Repo only</option></select><select id="dv" aria-label="Visibility"><option value="">Public + private</option><option value="public">Public</option><option value="private">Private</option></select><button class="btn sm" id="dr" type="button">Refresh</button></div><p class="muted" id="dm">' + R.esc(state.devMsg || "") + '</p><div id="dl"></div></div>';
+    var kinds = tally(list, function (d) { return d.kind; });
+    if (f.kind && !kinds.some(function (r) { return r.label === f.kind; })) f.kind = "";
+    var pub = list.filter(function (d) { return !d.private; }).length;
+    var vis = [{ label: "public", n: pub }, { label: "private", n: list.length - pub }].filter(function (r) { return r.n; });
+    state.refresh = function () { setMeta("Refreshing…"); return loadDevSites(true).then(function () { drawDevSites(view); }); };
+    setSub(active.length + " active · " + active.filter(function (d) { return d.kind === "custom-domain"; }).length + " on custom domains");
+    setMeta(state.devMsg || "GitHub · Luckygoats33");
+    view.innerHTML = '<section class="panel"><div class="toolbar"><div class="tb-row"><div class="segctl" role="tablist" aria-label="Dev site state"><button type="button" role="tab" data-tab="active" aria-selected="' + (tab === "active") + '" class="' + (tab === "active" ? "on" : "") + '">Active <span class="n">' + active.length + '</span></button><button type="button" role="tab" data-tab="archived" aria-selected="' + (tab === "archived") + '" class="' + (tab === "archived" ? "on" : "") + '">Archived <span class="n">' + archived.length + "</span></button></div>" +
+      searchBox("dq", "Search name, repo or domain", f.q) + '<span class="tb-sp"></span><span class="tb-count tnum" id="dc"></span></div><div class="tb-row">' + chipRow("kind", "Type", kinds, f.kind, list.length, R.kindLabel) + chipRow("vis", "Visibility", vis, f.vis, list.length, function (v) { return v === "public" ? "Public" : "Private"; }) +
+      '</div></div><div class="tbl" id="dl"></div></section>';
     function draw() {
-      var rows = R.filterDevSites(list, q, kind, vis);
-      $("#dl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Live preview</th><th>Type</th><th>Status</th><th>Updated</th><th>Links &amp; actions</th></tr></thead><tbody>' + rows.map(function (d) {
+      var rows = R.filterDevSites(list, f.q, f.kind, f.vis);
+      $("#dc").textContent = rows.length === list.length ? list.length + " sites" : rows.length + " of " + list.length;
+      $("#dl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Type</th><th>Live preview</th><th class="r">Updated</th><th class="r"><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (d) {
         var title = d.live_url ? '<a class="dev-name" href="' + R.esc(d.live_url) + '" target="_blank" rel="noopener">' + R.esc(d.name) + "</a>" : '<span class="dev-name">' + R.esc(d.name) + "</span>";
-        var live = d.live_url ? '<a class="btn primary sm" href="' + R.esc(d.live_url) + '" target="_blank" rel="noopener">Live Preview</a><span class="dev-sub">' + R.esc(d.live_url.replace(/^https?:\/\//, "").replace(/\/$/, "")) + "</span>" : '<span class="badge b-repo-only">Repo only (no preview)</span>';
-        var acts = '<a class="btn sm" href="' + R.esc(d.repo_url) + '" target="_blank" rel="noopener">GitHub Repo</a> ' + (tab === "archived" ? '<button class="btn sm" data-act="restore" data-repo="' + R.esc(d.repo) + '" type="button">Restore</button> ' : '<button class="btn sm" data-act="archive" data-repo="' + R.esc(d.repo) + '" type="button">Archive</button> ') + '<button class="btn sm danger" data-act="delete" data-repo="' + R.esc(d.repo) + '" type="button">Delete</button>';
-        return '<tr><td data-label="Site">' + title + '<span class="dev-sub">' + R.esc(d.repo) + (d.in_cloudflare_tab ? " · also on Live Sites tab" : "") + '</span></td><td data-label="Live preview">' + live + '</td><td data-label="Type">' + R.kindBadge(d.kind) + (d.private ? " " + R.badge("private") : "") + '</td><td data-label="Status">' + (d.live_url ? R.httpBadge(d.http_status) : "") + '</td><td data-label="Updated" title="' + R.esc(dt(d.pushed_at)) + '">' + R.esc(R.ago(d.pushed_at)) + '<br><span class="muted">' + R.esc(dt(d.pushed_at)) + '</span></td><td data-label="Actions"><div class="actions" style="margin:0">' + acts + "</div></td></tr>";
-      }).join("") + "</tbody></table>" : '<p class="muted">' + (tab === "archived" ? "Nothing archived." : "No sites match.") + "</p>";
+        var acts = '<a class="ibtn" href="' + R.esc(d.repo_url) + '" target="_blank" rel="noopener" data-tip="Open GitHub repo" aria-label="Open GitHub repo for ' + R.esc(d.name) + '">' + I_REPO + "</a>" + (tab === "archived" ? '<button class="ibtn" data-act="restore" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Restore" aria-label="Restore ' + R.esc(d.name) + '">' + I_RESTORE + "</button>" : '<button class="ibtn" data-act="archive" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Archive" aria-label="Archive ' + R.esc(d.name) + '">' + I_ARCHIVE + "</button>") + '<button class="ibtn danger" data-act="delete" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Remove from Dev Sites (keeps the repo)" aria-label="Remove ' + R.esc(d.name) + ' from Dev Sites">' + I_TRASH + "</button>";
+        return "<tr><td data-label=\"Site\"><div class=\"cell-site\">" + fav(d.name) + '<div class="cs-t">' + title + '<span class="dev-sub mono">' + R.esc(d.repo) + (d.private ? ' <span class="tag tag-n">Private</span>' : "") + "</span></div></div></td>" +
+                    '<td data-label="Type">' + pill(d.kind, R.kindLabel(d.kind)) + "</td>" +
+          '<td data-label="Live preview" class="cell-url">' + (d.live_url ? '<div class="url-st">' + httpDot(d.http_status) + ext(d.live_url, '<span class="trunc mono">' + R.esc(bareUrl(d.live_url)) + "</span>") + "</div>" : '<span class="muted">Repo only, no preview</span>') + "</td>" +
+          '<td data-label="Updated" class="r tnum" data-tip="' + R.esc(dt(d.pushed_at)) + '">' + R.esc(R.ago(d.pushed_at)) + "</td>" +
+          '<td data-label="Actions" class="r"><div class="row-acts">' + acts + "</div></td></tr>";
+      }).join("") + "</tbody></table>" : emptyRow(tab === "archived" ? "Nothing archived." : "No sites match these filters.");
       $$("[data-act]", view).forEach(function (b) { b.onclick = function () { var d = all.find(function (x) { return x.repo === b.getAttribute("data-repo"); }); if (d) setDevState(view, d, b.getAttribute("data-act")); }; });
     }
     $$("[data-tab]", view).forEach(function (c) { c.onclick = function () { state.devTab = c.getAttribute("data-tab"); drawDevSites(view); }; });
-    $("#dq").oninput = function () { q = $("#dq").value; draw(); };
-    $("#dk").onchange = function () { kind = $("#dk").value; draw(); };
-    $("#dv").onchange = function () { vis = $("#dv").value; draw(); };
-    $("#dr").onclick = function () { $("#dm").textContent = "Refreshing…"; loadDevSites(true).then(function () { drawDevSites(view); }).catch(function (e) { toast(e.message || String(e)); }); };
+    $("#dq").oninput = function () { f.q = $("#dq").value; draw(); };
+    $$("[data-f]", view).forEach(function (c) { c.onclick = function () { f[c.getAttribute("data-f")] = c.getAttribute("data-v"); drawDevSites(view); }; });
     draw();
   }
 
@@ -590,6 +769,22 @@
     if (!DEMO && state.token) api("/api/admin/logout", { method: "POST", body: {} }).then(finish, finish);
     else finish();
   };
+  var tip = document.createElement("div");
+  tip.id = "tip"; tip.setAttribute("role", "tooltip");
+  document.body.appendChild(tip);
+  document.addEventListener("mouseover", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!t) { tip.classList.remove("show"); return; }
+    tip.textContent = t.getAttribute("data-tip"); tip.classList.add("show");
+  });
+  document.addEventListener("mousemove", function (e) {
+    if (!tip.classList.contains("show")) return;
+    var x = e.clientX + 14, y = e.clientY + 16, w = tip.offsetWidth, hgt = tip.offsetHeight;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 12;
+    if (y + hgt > window.innerHeight - 8) y = e.clientY - hgt - 12;
+    tip.style.transform = "translate(" + x + "px," + y + "px)";
+  });
+  document.addEventListener("scroll", function () { tip.classList.remove("show"); }, true);
   $("#menuBtn").onclick = function () { setNav(true); };
   $("#navClose").onclick = function () { setNav(false); };
   $("#navBackdrop").onclick = function () { setNav(false); };
