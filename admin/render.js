@@ -49,6 +49,9 @@
     "email-log": '<path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/>',
     settings: '<circle cx="8" cy="8" r="2"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"/>',
     team: '<circle cx="8" cy="5.75" r="2.5"/><path d="M3.25 13.5c.5-2.4 2.4-3.75 4.75-3.75s4.25 1.35 4.75 3.75"/>',
+    clients: '<rect x="2.5" y="4.5" width="11" height="9" rx="1.5"/><path d="M5.5 4.5V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5"/><path d="M2.5 8.5h11"/>',
+    invoices: '<path d="M4 1.75h8v12.5l-2-1.25-2 1.25-2-1.25-2 1.25z"/><path d="M6 5.5h4M6 8h4M6 10.5h2"/>',
+    recurring: '<path d="M13 6.5A5 5 0 0 0 3.6 5"/><path d="M3.25 2.5V5.25H6"/><path d="M3 9.5A5 5 0 0 0 12.4 11"/><path d="M12.75 13.5v-2.75H10"/>',
   };
   function navIcon(id) { return '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[id] || "") + "</svg>"; }
   function renderNav(items, active) {

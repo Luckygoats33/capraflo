@@ -4,6 +4,7 @@
   var C = window.CAPRAFLO_SITES || {};
   var S = window.CFScope;
   var R = window.CFRender;
+  var BILL = null; // admin/billing.js, made on first use
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var params = new URLSearchParams(location.search);
@@ -60,6 +61,11 @@
   }
 
   var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1 };
+  var BILL_PAGES = { clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
+  function bill() {
+    if (!BILL) BILL = window.CFBilling({ api: api, toast: toast, R: R, $: $, $$: $$, dt: dt, route: route, demo: DEMO });
+    return BILL;
+  }
   var ICON_REFRESH = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>';
   function paintShell(title, name) {
     var model = S.switcherModel(state.actor, sitesWithUnread(), state.active);
@@ -67,7 +73,7 @@
     $("#pageTitle").textContent = title;
     $("#pageSub").textContent = "";
     var dash = !!DASH_PAGES[name];
-    $("#switcher").innerHTML = dash && model.mode === "owner" ? "" : R.renderSwitcher(model);
+    $("#switcher").innerHTML = (dash || BILL_PAGES[name]) && model.mode === "owner" ? "" : R.renderSwitcher(model);
     $("#tbRight").innerHTML = dash ? '<span class="tb-meta tnum" id="tbMeta"></span><button class="btn sm" id="tbRefresh" type="button">' + ICON_REFRESH + "<span>Refresh</span></button>" : "";
     $("#nav").innerHTML = R.renderNav(S.navItems(state.actor), name === "leads" || name === "templates" ? name : (location.hash || "#/overview").replace(/^#\/?/, "").split("/")[0] || "overview");
     var email = state.actor ? state.actor.email : "";
@@ -99,12 +105,12 @@
     var parts = (location.hash || "#/overview").replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     var id = decodeURIComponent(parts[1] || "");
-    if ((name === "sites" || name === "dev-sites") && !state.actor.isOwner) name = "overview";
-    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites" };
+    if ((name === "sites" || name === "dev-sites" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
+    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
     state.refresh = null;
     paintShell(titles[name] || "Overview", id && name === "sites" ? "site-detail" : name);
     var view = $("#view");
-    view.className = DASH_PAGES[name] && !id ? "wide" : "";
+    view.className = (DASH_PAGES[name] || BILL_PAGES[name]) && !id ? "wide" : "";
     if (name === "leads" && id) leadDetail(id);
     else if (name === "templates" && id) templateEditor(id);
     else if (name === "sites" && id) siteDetail(view, id);
@@ -117,6 +123,7 @@
     else if (name === "team") team(view);
     else if (name === "sites") sites(view);
     else if (name === "dev-sites") devSites(view);
+    else if (BILL_PAGES[name]) bill().route(parts, view);
     else overview(view);
     setNav(false);
   }
