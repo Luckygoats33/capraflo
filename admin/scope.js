@@ -61,7 +61,7 @@
   function navItems(actor) {
     var owner = isOwner(actor);
     var items = [["overview", "Overview", "Sites"]];
-    if (owner) { items.push(["sites", "Live Sites", "Sites"]); items.push(["dev-sites", "Dev Sites", "Sites"]); }
+    if (owner) { items.push(["in-progress", "In Progress", "Sites"]); items.push(["dev-sites", "Dev Sites", "Sites"]); items.push(["sites", "Live Sites", "Sites"]); }
     // Client billing is for CapraFlo owners only. A client signed in to their own site never sees it.
     if (owner) { items.push(["clients", "Clients", "Billing"]); items.push(["invoices", "Invoices", "Billing"]); items.push(["recurring", "Recurring", "Billing"]); }
     return items.concat([

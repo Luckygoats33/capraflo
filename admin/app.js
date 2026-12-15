@@ -4,6 +4,7 @@
   var C = window.CAPRAFLO_SITES || {};
   var S = window.CFScope;
   var R = window.CFRender;
+  var PROJ = null; // admin/projects.js, made on first use
   var BILL = null; // admin/billing.js, made on first use
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -66,6 +67,10 @@
     if (!BILL) BILL = window.CFBilling({ api: api, toast: toast, R: R, $: $, $$: $$, dt: dt, route: route, demo: DEMO });
     return BILL;
   }
+  function proj() {
+    if (!PROJ) PROJ = window.CFProjects({ api: api, toast: toast, R: R, $: $, $$: $$, route: route, rowLinks: rowLinks, demo: DEMO });
+    return PROJ;
+  }
   var ICON_REFRESH = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>';
   function paintShell(title, name) {
     var model = S.switcherModel(state.actor, sitesWithUnread(), state.active);
@@ -73,7 +78,7 @@
     $("#pageTitle").textContent = title;
     $("#pageSub").textContent = "";
     var dash = !!DASH_PAGES[name];
-    $("#switcher").innerHTML = (dash || BILL_PAGES[name]) && model.mode === "owner" ? "" : R.renderSwitcher(model);
+    $("#switcher").innerHTML = (dash || BILL_PAGES[name] || name === "in-progress") && model.mode === "owner" ? "" : R.renderSwitcher(model);
     $("#tbRight").innerHTML = dash ? '<span class="tb-meta tnum" id="tbMeta"></span><button class="btn sm" id="tbRefresh" type="button">' + ICON_REFRESH + "<span>Refresh</span></button>" : "";
     $("#nav").innerHTML = R.renderNav(S.navItems(state.actor), name === "leads" || name === "templates" ? name : (location.hash || "#/overview").replace(/^#\/?/, "").split("/")[0] || "overview");
     var email = state.actor ? state.actor.email : "";
@@ -105,12 +110,12 @@
     var parts = (location.hash || "#/overview").replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     var id = decodeURIComponent(parts[1] || "");
-    if ((name === "sites" || name === "dev-sites" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
-    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
+    if ((name === "sites" || name === "dev-sites" || name === "in-progress" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
+    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", "in-progress": "In Progress", clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
     state.refresh = null;
     paintShell(titles[name] || "Overview", id && name === "sites" ? "site-detail" : name);
     var view = $("#view");
-    view.className = (DASH_PAGES[name] || BILL_PAGES[name]) && !id ? "wide" : "";
+    view.className = (DASH_PAGES[name] || BILL_PAGES[name] || name === "in-progress") && !id ? "wide" : "";
     if (name === "leads" && id) leadDetail(id);
     else if (name === "templates" && id) templateEditor(id);
     else if (name === "sites" && id) siteDetail(view, id);
@@ -121,8 +126,9 @@
     else if (name === "email-log") emailLog(view);
     else if (name === "settings") settings(view, id);
     else if (name === "team") team(view);
-    else if (name === "sites") sites(view);
+    else if (name === "sites") liveSites(view);
     else if (name === "dev-sites") devSites(view);
+    else if (name === "in-progress") proj().route(parts, view);
     else if (BILL_PAGES[name]) bill().route(parts, view);
     else overview(view);
     setNav(false);
@@ -493,8 +499,14 @@
     var on = cur.key === key, dir = on ? cur.dir : "";
     return '<th aria-sort="' + (on ? (dir === "asc" ? "ascending" : "descending") : "none") + '"><button type="button" class="sort' + (on ? " on" : "") + '" data-sort="' + key + '">' + label + '<svg viewBox="0 0 10 12" width="9" height="11" aria-hidden="true"><path class="up" d="M5 1.5 8.5 5h-7z"/><path class="dn" d="M5 10.5 1.5 7h7z"/></svg></button></th>';
   }
+  function liveSites(view) {
+    if (!state.actor.isOwner) return sites(view);
+    var h = location.hash;
+    view.innerHTML = '<div class="card"><p class="muted">Loading sites…</p></div>';
+    proj().ready().then(function () { if (location.hash === h) sites(view); });
+  }
   function sites(view) {
-    var all = (state.actor.isOwner ? state.sites : state.sites.filter(function (s) { return s.id === state.active; })).slice();
+    var all = (state.actor.isOwner ? state.sites.filter(function (s) { return !proj().movedAway("site_id", s.id, "live"); }) : state.sites.filter(function (s) { return s.id === state.active; })).slice();
     var f = state.liveF || (state.liveF = { q: "", host: "", dns: "" });
     var srt = state.liveSort || (state.liveSort = { key: "site", dir: "asc" });
     var hosts = tally(all, hostOf), dns = tally(all, dnsOf);
@@ -503,7 +515,7 @@
     state.refresh = liveRefresh;
     setSub(all.length + (all.length === 1 ? " site" : " sites") + " · " + all.filter(migrated).length + " on Cloudflare Pages");
     setMeta(checkedAt(all));
-    view.innerHTML = '<section class="panel"><div class="toolbar"><div class="tb-row">' + searchBox("sq", "Search sites or domains", f.q) + '<span class="tb-sp"></span><span class="tb-count tnum" id="sc"></span></div><div class="tb-row">' + chipRow("host", "Host", hosts, f.host, all.length) + chipRow("dns", "DNS", dns, f.dns, all.length) + '</div></div><div class="tbl" id="sl"></div></section>';
+    view.innerHTML = (state.actor.isOwner ? proj().extraCard("live", "site_id", state.sites.map(function (s) { return s.id; })) : "") + '<section class="panel"><div class="toolbar"><div class="tb-row">' + searchBox("sq", "Search sites or domains", f.q) + '<span class="tb-sp"></span><span class="tb-count tnum" id="sc"></span></div><div class="tb-row">' + chipRow("host", "Host", hosts, f.host, all.length) + chipRow("dns", "DNS", dns, f.dns, all.length) + '</div></div><div class="tbl" id="sl"></div></section>';
     function draw() {
       var needle = f.q.trim().toLowerCase();
       var rows = all.filter(function (s) {
@@ -514,7 +526,7 @@
       var by = SORTERS[srt.key] || SORTERS.site, mul = srt.dir === "desc" ? -1 : 1;
       rows.sort(function (a, b) { var x = by(a), y = by(b); return (x < y ? -1 : x > y ? 1 : 0) * mul || a.name.localeCompare(b.name); });
       $("#sc").textContent = rows.length === all.length ? all.length + " sites" : rows.length + " of " + all.length;
-      $("#sl").innerHTML = rows.length ? '<table class="t live"><thead><tr>' + sortTh("site", "Site", srt) + sortTh("status", "Status", srt) + sortTh("host", "Host", srt) + sortTh("dns", "DNS", srt) + '<th>Live site</th><th>Admin</th><th class="r">Quick actions</th></tr></thead><tbody>' + rows.map(function (s) {
+      $("#sl").innerHTML = rows.length ? '<table class="t live"><thead><tr>' + sortTh("site", "Site", srt) + sortTh("status", "Status", srt) + sortTh("host", "Host", srt) + sortTh("dns", "DNS", srt) + '<th>Live site</th><th>Admin</th><th class="r">Quick actions</th>' + (state.actor.isOwner ? '<th class="r mvc">Move</th>' : "") + '</tr></thead><tbody>' + rows.map(function (s) {
         var qa = (s.cf_dash_url ? '<a class="ibtn" href="' + R.esc(s.cf_dash_url) + '" target="_blank" rel="noopener" data-tip="Cloudflare zone dashboard' + (migrated(s) || dnsOf(s) === "Cloudflare DNS" ? "" : " (zone pending, nameservers not moved yet)") + '" aria-label="Open Cloudflare zone for ' + R.esc(s.domain) + '">' + I_CF + "</a>" : '<span class="ibtn off" data-tip="No Cloudflare zone for this domain">' + I_CF + "</span>") +
           (s.repo_url ? '<a class="ibtn" href="' + R.esc(s.repo_url) + '" target="_blank" rel="noopener" data-tip="GitHub repo · ' + R.esc(s.repo_url.replace("https://github.com/", "")) + '" aria-label="Open GitHub repo for ' + R.esc(s.name) + '">' + I_REPO + "</a>" : '<span class="ibtn off" data-tip="No Luckygoats33 repo mapped to this site">' + I_REPO + "</span>") +
           '<a class="ibtn" href="https://dnschecker.org/#A/' + R.esc(s.domain) + '" target="_blank" rel="noopener" data-tip="Live DNS check · ' + R.esc((s.hosting && s.hosting.a || []).join(", ") || s.domain) + '" aria-label="Live DNS check for ' + R.esc(s.domain) + '">' + I_DNS + "</a>" +
@@ -525,9 +537,10 @@
           '<td data-label="DNS">' + pill(dnsOf(s)) + "</td>" +
           '<td data-label="Live site">' + ext(s.live_url, "Open site") + "</td>" +
           '<td data-label="Admin">' + (s.admin_login_url ? ext(s.admin_login_url, "Admin login") : '<span class="dash" data-tip="This site has no /admin/ of its own yet">—</span>') + "</td>" +
-          '<td data-label="Quick actions" class="r"><div class="row-acts">' + qa + "</div></td></tr>";
+          '<td data-label="Quick actions" class="r"><div class="row-acts">' + qa + "</div></td>" + (state.actor.isOwner ? '<td data-label="Move" class="r mvc">' + proj().moveSelect("site:" + s.id, s.name, "live") + "</td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" : emptyRow("No sites match these filters.");
       rowLinks(view);
+      if (state.actor.isOwner) proj().wireMoves(view);
       $$("[data-sort]", view).forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-sort"); state.liveSort = { key: k, dir: srt.key === k && srt.dir === "asc" ? "desc" : "asc" }; srt = state.liveSort; draw(); }; });
     }
     $("#sq").oninput = function () { f.q = $("#sq").value; draw(); };
@@ -634,7 +647,8 @@
 
   function devSites(view) {
     view.innerHTML = '<div class="card"><p class="muted">Loading your GitHub sites…</p></div>';
-    loadDevSites(false).then(function () { drawDevSites(view); }).catch(function (e) { view.innerHTML = '<div class="card"><p class="muted">' + R.esc(e.message || "Could not load dev sites.") + "</p></div>"; });
+    var h = location.hash;
+    Promise.all([loadDevSites(false), proj().ready()]).then(function () { if (location.hash === h) drawDevSites(view); }).catch(function (e) { view.innerHTML = '<div class="card"><p class="muted">' + R.esc(e.message || "Could not load dev sites.") + "</p></div>"; });
   }
 
   function setDevState(view, d, action) {
@@ -650,7 +664,9 @@
   var I_RESTORE = SV('<path d="M3 8a5 5 0 1 0 1.5-3.5"/><path d="M3 2.5V5h2.5"/>');
   var I_TRASH = SV('<path d="M2.5 4.5h11"/><path d="M6 4.5V3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v1.5"/><path d="M4 4.5l.6 8.1a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.1"/></svg>'.replace("</svg>", ""));
   function drawDevSites(view) {
-    var all = state.devSites || [];
+    var listed = (state.devSites || []).map(function (d) { return d.repo; });
+    var all = (state.devSites || []).filter(function (d) { return !proj().movedAway("repo", d.repo, "dev"); });
+    var urls = {}; all.forEach(function (d) { urls[d.repo] = d.live_url || ""; });
     var tab = state.devTab || "active";
     var f = state.devF || (state.devF = { q: "", kind: "", vis: "" });
     var active = all.filter(function (d) { return d.state !== "archived"; }), archived = all.filter(function (d) { return d.state === "archived"; });
@@ -662,21 +678,23 @@
     state.refresh = function () { setMeta("Refreshing…"); return loadDevSites(true).then(function () { drawDevSites(view); }); };
     setSub(active.length + " active · " + active.filter(function (d) { return d.kind === "custom-domain"; }).length + " on custom domains");
     setMeta(state.devMsg || "GitHub · Luckygoats33");
-    view.innerHTML = '<section class="panel"><div class="toolbar"><div class="tb-row"><div class="segctl" role="tablist" aria-label="Dev site state"><button type="button" role="tab" data-tab="active" aria-selected="' + (tab === "active") + '" class="' + (tab === "active" ? "on" : "") + '">Active <span class="n">' + active.length + '</span></button><button type="button" role="tab" data-tab="archived" aria-selected="' + (tab === "archived") + '" class="' + (tab === "archived" ? "on" : "") + '">Archived <span class="n">' + archived.length + "</span></button></div>" +
+    view.innerHTML = proj().extraCard("dev", "repo", listed) + '<section class="panel"><div class="toolbar"><div class="tb-row"><div class="segctl" role="tablist" aria-label="Dev site state"><button type="button" role="tab" data-tab="active" aria-selected="' + (tab === "active") + '" class="' + (tab === "active" ? "on" : "") + '">Active <span class="n">' + active.length + '</span></button><button type="button" role="tab" data-tab="archived" aria-selected="' + (tab === "archived") + '" class="' + (tab === "archived" ? "on" : "") + '">Archived <span class="n">' + archived.length + "</span></button></div>" +
       searchBox("dq", "Search name, repo or domain", f.q) + '<span class="tb-sp"></span><span class="tb-count tnum" id="dc"></span></div><div class="tb-row">' + chipRow("kind", "Type", kinds, f.kind, list.length, R.kindLabel) + chipRow("vis", "Visibility", vis, f.vis, list.length, function (v) { return v === "public" ? "Public" : "Private"; }) +
       '</div></div><div class="tbl" id="dl"></div></section>';
     function draw() {
       var rows = R.filterDevSites(list, f.q, f.kind, f.vis);
       $("#dc").textContent = rows.length === list.length ? list.length + " sites" : rows.length + " of " + list.length;
-      $("#dl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Type</th><th>Live preview</th><th class="r">Updated</th><th class="r"><span class="sr">Actions</span></th></tr></thead><tbody>' + rows.map(function (d) {
+      $("#dl").innerHTML = rows.length ? '<table class="t"><thead><tr><th>Site</th><th>Type</th><th>Live preview</th><th class="r">Updated</th><th class="r"><span class="sr">Actions</span></th><th class="r mvc">Move</th></tr></thead><tbody>' + rows.map(function (d) {
         var title = d.live_url ? '<a class="dev-name" href="' + R.esc(d.live_url) + '" target="_blank" rel="noopener">' + R.esc(d.name) + "</a>" : '<span class="dev-name">' + R.esc(d.name) + "</span>";
         var acts = '<a class="ibtn" href="' + R.esc(d.repo_url) + '" target="_blank" rel="noopener" data-tip="Open GitHub repo" aria-label="Open GitHub repo for ' + R.esc(d.name) + '">' + I_REPO + "</a>" + (tab === "archived" ? '<button class="ibtn" data-act="restore" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Restore" aria-label="Restore ' + R.esc(d.name) + '">' + I_RESTORE + "</button>" : '<button class="ibtn" data-act="archive" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Archive" aria-label="Archive ' + R.esc(d.name) + '">' + I_ARCHIVE + "</button>") + '<button class="ibtn danger" data-act="delete" data-repo="' + R.esc(d.repo) + '" type="button" data-tip="Remove from Dev Sites (keeps the repo)" aria-label="Remove ' + R.esc(d.name) + ' from Dev Sites">' + I_TRASH + "</button>";
         return "<tr><td data-label=\"Site\"><div class=\"cell-site\">" + fav(d.name) + '<div class="cs-t">' + title + '<span class="dev-sub mono">' + R.esc(d.repo) + (d.private ? ' <span class="tag tag-n">Private</span>' : "") + "</span></div></div></td>" +
                     '<td data-label="Type">' + pill(d.kind, R.kindLabel(d.kind)) + "</td>" +
           '<td data-label="Live preview" class="cell-url">' + (d.live_url ? '<div class="url-st">' + httpDot(d.http_status) + ext(d.live_url, '<span class="trunc mono">' + R.esc(bareUrl(d.live_url)) + "</span>") + "</div>" : '<span class="muted">Repo only, no preview</span>') + "</td>" +
           '<td data-label="Updated" class="r tnum" data-tip="' + R.esc(dt(d.pushed_at)) + '">' + R.esc(R.ago(d.pushed_at)) + "</td>" +
-          '<td data-label="Actions" class="r"><div class="row-acts">' + acts + "</div></td></tr>";
+          '<td data-label="Actions" class="r"><div class="row-acts">' + acts + '</div></td><td data-label="Move" class="r mvc">' + (tab === "archived" ? "" : proj().moveSelect("repo:" + d.repo, d.name, "dev")) + "</td></tr>";
       }).join("") + "</tbody></table>" : emptyRow(tab === "archived" ? "Nothing archived." : "No sites match these filters.");
+      rowLinks(view);
+      proj().wireMoves(view, urls);
       $$("[data-act]", view).forEach(function (b) { b.onclick = function () { var d = all.find(function (x) { return x.repo === b.getAttribute("data-repo"); }); if (d) setDevState(view, d, b.getAttribute("data-act")); }; });
     }
     $$("[data-tab]", view).forEach(function (c) { c.onclick = function () { state.devTab = c.getAttribute("data-tab"); drawDevSites(view); }; });

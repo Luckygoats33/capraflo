@@ -53,7 +53,7 @@ td .sub{display:block;color:var(--muted);font-size:13px}
 .box h2,.notes h2{margin:0 0 6px;font-size:14px;font-weight:700}
 .box p,.notes p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .box .ref{margin-top:8px}
-#logo{display:block;max-width:220px;max-height:72px;width:auto;height:auto;background:var(--navy);padding:10px 14px;border-radius:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}#logo[hidden]{display:none}
+.brand{display:flex;align-items:center;gap:12px}#logo{display:block;width:56px;height:56px;-webkit-print-color-adjust:exact;print-color-adjust:exact}#logo[hidden]{display:none}
 .pay-list{list-style:none;margin:0 0 8px;padding:0}.pay-list li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-bottom:1px solid #D5DFEC}
 .pay-list li:last-child{border-bottom:0}.pay-list .pm{font-weight:700;min-width:64px}.pay-list .to{flex:1 1 180px;overflow-wrap:anywhere}
 .pay-list a,.pay-list button{font:inherit;font-size:13px;font-weight:700;border-radius:6px;padding:6px 12px;cursor:pointer;text-decoration:none}
@@ -103,7 +103,7 @@ td .sub{display:block;color:var(--muted);font-size:13px}
 <main class="sheet" id="sheet" hidden>
   <div class="stamp" id="stamp" aria-hidden="true" hidden></div>
   <div class="top">
-    <div><img id="logo" alt="" hidden><div class="store" id="storeName" hidden></div></div>
+    <div class="brand"><img id="logo" alt="" hidden><div class="store" id="storeName" hidden></div></div>
     <div class="doc"><h1 id="docTitle">INVOICE</h1><div class="num" id="num"></div><span class="pill" id="pill"></span></div>
   </div>
   <div class="meta">
@@ -149,8 +149,8 @@ td .sub{display:block;color:var(--muted);font-size:13px}
     var stamp = $("stamp");
     if (state === "paid" || state === "void" || state === "draft") { stamp.hidden = false; stamp.className = "stamp " + state; stamp.textContent = state; }
 
-    if (/^https:\/\//i.test(s.logo_url || "")) { var lg = $("logo"); lg.src = s.logo_url; lg.alt = s.name || ""; lg.hidden = false; lg.onerror = function () { lg.hidden = true; $("storeName").hidden = false; }; }
-    else $("storeName").hidden = false;
+    if (/^https:\/\//i.test(s.logo_url || "")) { var lg = $("logo"); lg.src = s.logo_url; lg.hidden = false; lg.onerror = function () { lg.hidden = true; }; }
+    $("storeName").hidden = false;
     $("storeName").textContent = s.name || "";
 
     var bt = $("billto"); bt.textContent = "";
