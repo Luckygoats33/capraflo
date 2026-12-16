@@ -24,9 +24,10 @@ const ICON = {
   orders: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
   subscribers: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
   emails: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.5 3-5.5 6-5.5s5.4 2 6 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c1.7.8 2.7 2.5 3 5"/>',
 };
-const TITLES = { dashboard: "Dashboard", messages: LEADS.title, orders: "Orders", subscribers: "Subscribers", emails: "Email log", users: "Users" };
+const TITLES = { dashboard: "Dashboard", messages: LEADS.title, orders: "Orders", subscribers: "Subscribers", emails: "Email log", settings: "Site settings", users: "Users" };
 const ORDER_WORD = { new: "New", ready: "Ready", picked_up: "Picked up", cancelled: "Cancelled" };
 const LEAD_STATUSES = ["new", "open", "replied", "closed", "spam"];
 let token = null, DATA = null, STORE = null;
@@ -70,7 +71,7 @@ async function api(path, body, anon) {
   } catch { throw new Error("Could not reach the server. Check your connection and try again."); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && !anon) { signedOut("Your session ended. Sign in again."); throw new Error("signed out"); }
-  if (!r.ok || d.ok === false) throw new Error(d.error || "Something went wrong (" + r.status + ").");
+  if (!r.ok || d.ok === false) throw new Error((d.errors && d.errors.join(" ")) || d.error || "Something went wrong (" + r.status + ").");
   return d;
 }
 const act = (b) => api("/api/admin/action", { site_id: CFG.site, ...b });
@@ -100,6 +101,8 @@ async function load() {
 const reload = async (msg) => { await load(); route(); if (msg) toast(msg); };
 const canManage = () => DATA.admin.isOwner || DATA.admin.memberships.some((m) => m.site_id === CFG.site && m.role === "admin");
 $("#refreshBtn").onclick = () => busy($("#refreshBtn"), async () => { if (await keepDraft()) await reload("Up to date"); });
+/* Leaving a page with unsaved settings asks first (the browser's own question, also when the tab is closed). */
+addEventListener("beforeunload", (e) => { if (settingsDirty()) e.preventDefault(); });
 $("#logoutBtn").onclick = async () => { setNav(false); try { await api("/api/admin/logout", {}); } catch { /* the session is dropped here either way */ } signedOut("Signed out."); };
 
 /* ---------- phone menu ---------- */
@@ -126,7 +129,7 @@ function route() {
   $$("#sidebar nav a").forEach((a) => { const on = a.dataset.r === r; a.classList.toggle("active", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   $("#pageTitle").textContent = TITLES[r]; document.title = TITLES[r] + " · " + CFG.name + " Admin";
   setNav(false, true);
-  if (r === "messages" && id) message(id); else if (r === "orders" && id) order(id); else ({ dashboard, messages, orders, subscribers, emails, users })[r]();
+  if (r === "messages" && id) message(id); else if (r === "orders" && id) order(id); else ({ dashboard, messages, orders, subscribers, emails, settings, users })[r]();
   labelTables();
 }
 /* On phones each table row becomes a card, labelled from the table's headings (see app.css). */
@@ -205,15 +208,16 @@ function dashboard() {
 }
 
 /* ---------- messages ---------- */
-/* True when there is no half-written reply, or the person agrees to lose it. */
+/* True when there is no half-written reply or unsaved setting, or the person agrees to lose it. */
 async function keepDraft() {
   const r = $("#rep");
+  if (settingsDirty()) return !!(await modal({ title: "Your changes have not been saved", ok: "Discard changes", danger: true, html: "<p>Going on will put the settings back as they were.</p>" }));
   return !r || !r.value.trim() || !!(await modal({ title: "Your reply has not been sent", ok: "Discard reply", danger: true, html: "<p>Going on will throw away what you wrote.</p>" }));
 }
 function messages() {
   const f = F.messages;
   const show = (l) => f.status === "archived" ? l.archived : !l.archived && (f.status === "active" ? l.status !== "spam" : l.status === f.status);
-  const list = () => DATA.leads.filter((l) => show(l) && hit(f.q, l.name, l.email, l.phone, l.topic, l.body, l.zip, l.notes));
+  const list = () => DATA.leads.filter((l) => show(l) && hit(f.q, l.name, l.email, l.phone, l.topic, l.body, l.zip, l.notes, ...(l.details || []).flat()));
   view.innerHTML = listPage(f, "Search " + LEADS.many, [["active", "All current"], ["new", "New"], ["open", "Open"], ["replied", "Replied"], ["closed", "Closed"], ["spam", "Spam"], ["archived", "Archived"]]);
   bindList(f, () => { $("#list").innerHTML = table(LEAD_HEADS, leadRows(list()), DATA.leads.length ? "Nothing matches." : "No " + LEADS.many + " yet."); },
     () => csv(LEADS.many.replace(/\s+/g, "-"), ["Received", "Name", "Email", "Phone", "ZIP", "About", "Message", "Status", "Notes"], list().map((l) => [when(l.created_at), l.name, isEmail(l.email) ? l.email : "", l.phone, l.zip, l.topic, l.body, l.status, l.notes])));
@@ -222,7 +226,7 @@ function message(id) {
   const l = DATA.leads.find((x) => x.id === id);
   if (!l) { view.innerHTML = missing("#/messages", TITLES.messages); return; }
   const mail = isEmail(l.email), first = (l.name || "").split(/\s+/)[0], phone = tel(l.phone);
-  const kv = [["Name", esc(l.name || "Not given")], mail && ["Email", `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>`], l.phone && ["Phone", `<a href="tel:${esc(phone)}">${esc(l.phone)}</a>`], l.zip && ["ZIP", esc(l.zip)], ["About", esc(l.topic)], l.page && ["Sent from", esc(l.page)], ["Received", esc(when(l.created_at))], l.replied_at && ["Replied", esc(when(l.replied_at)) + (l.replied_by ? " by " + esc(l.replied_by) : "")]].filter(Boolean);
+  const kv = [["Name", esc(l.name || "Not given")], mail && ["Email", `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>`], l.phone && ["Phone", `<a href="tel:${esc(phone)}">${esc(l.phone)}</a>`], l.zip && ["ZIP", esc(l.zip)], ["About", esc(l.topic)], ...(l.details || []).map(([k, v]) => [esc(k), esc(v)]), l.page && ["Sent from", esc(l.page)], ["Received", esc(when(l.created_at))], l.replied_at && ["Replied", esc(when(l.replied_at)) + (l.replied_by ? " by " + esc(l.replied_by) : "")]].filter(Boolean);
   view.innerHTML = back("#/messages", TITLES.messages) + `<div class="grid g3"><div>
     <div class="card">${head(l.name || "No name", badge(l.archived ? "archived" : l.status))}<div class="pre">${esc(l.body || "No message was written.")}</div></div>
     ${mail ? `<div class="card"><h2>Reply by email</h2><label>Your reply${first ? " to " + esc(first) : ""}<textarea id="rep" class="txt" maxlength="4000"></textarea></label><p class="muted" style="margin:0 0 12px">Sent from ${esc(CFG.name)}. Their answer goes to ${esc(CFG.inbox)}.</p><button class="btn primary" id="repBtn" type="button">Send reply</button></div>` : ""}
@@ -320,6 +324,33 @@ function users() {
     if (!(await modal({ title: "Remove " + b.dataset.rm + "?", ok: "Remove", danger: true, html: "<p>They are signed out right away and cannot sign in again.</p>" }))) return;
     await act({ action: "team.remove", email: b.dataset.rm }); await reload("Removed");
   }); });
+}
+
+/* ---------- site settings ---------- */
+const settingInputs = () => $$("#setForm [data-k]"), settingsDirty = () => settingInputs().some((x) => x.value !== x.dataset.was);
+async function settings() {
+  view.innerHTML = '<div class="card"><p class="muted" style="margin:0">Loading…</p></div>';
+  let s;
+  try { s = (await api("/api/admin/settings")).sites.find((x) => x.id === CFG.site); if (!s) throw new Error("No settings are available for this site."); }
+  catch (e) { if (e.message !== "signed out" && location.hash.startsWith("#/settings")) view.innerHTML = `<div class="card"><p style="margin:0">${esc(e.message)}</p></div>`; return; }
+  if (!location.hash.startsWith("#/settings")) return; // they moved on while it loaded
+  const field = (f, grp) => {
+    const a = `data-k="${esc(f.key)}" data-grp="${grp}" data-was="${esc(f.value)}" data-label="${esc(f.label)}" data-danger="${esc(f.danger || "")}"${f.required ? " required" : ""}${s.can_edit ? "" : " disabled"}`;
+    const box = f.type === "select" ? `<select ${a}>${f.options.map((o) => `<option${o === f.value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>` : f.type === "textarea" ? `<textarea class="txt" ${a}>${esc(f.value)}</textarea>` : `<input type="${f.type === "email" || f.type === "url" ? f.type : "text"}" value="${esc(f.value)}" autocomplete="off" ${a}>`;
+    return `<label>${esc(f.label)}${f.required ? "" : ' <span class="opt">optional</span>'}${box}${f.help ? `<span class="help">${esc(f.help)}</span>` : ""}</label>`;
+  };
+  const card = (title, fields, grp, note) => `<div class="card"><h2>${esc(title)}</h2>${note ? `<p class="muted">${esc(note)}</p>` : ""}<div class="fields">${fields.map((f) => field(f, grp)).join("")}</div></div>`;
+  view.innerHTML = (s.can_edit ? "" : '<div class="banner warn">You can see these settings but not change them. Contact CapraFlo for changes.</div>') + (s.info ? `<p class="muted" style="margin-top:0">${esc(s.info)}</p>` : "") +
+    `<form id="setForm">${s.groups.map((g) => card(g.title, g.fields, "values")).join("")}${s.notes.length ? card("Tracking and notes", s.notes, "notes", "Reminders only. They do not change the website.") : ""}${s.can_edit ? '<button class="btn primary" type="submit" id="setBtn">Save settings</button>' : ""}</form>`;
+  $("#setForm").onsubmit = (e) => { e.preventDefault(); busy($("#setBtn"), async () => {
+    const ch = settingInputs().filter((x) => x.value !== x.dataset.was), mail = ch.filter((x) => x.dataset.grp === "values");
+    if (!ch.length) return toast("Nothing changed");
+    const live = mail.some((x) => x.dataset.danger && x.value === x.dataset.danger);
+    if (mail.length && !(await modal({ title: "Save these changes?", ok: "Save", html: `<p>They take effect right away.</p>${mail.map((x) => `<p><b>${esc(x.dataset.label)}</b><br>${esc(x.value || "(empty)")}</p>`).join("")}${live ? '<p class="o-warn">Real recipients will start getting this site’s email.</p>' : ""}` }))) return;
+    const pick = (g) => Object.fromEntries(ch.filter((x) => x.dataset.grp === g).map((x) => [x.dataset.k, x.value]));
+    await api("/api/admin/settings", { scope: "site", site_id: CFG.site, values: pick("values"), notes: pick("notes"), confirm_live: live });
+    ch.forEach((x) => { x.dataset.was = x.value; }); await settings(); toast("Settings saved");
+  }); };
 }
 
 /* ---------- start ---------- */

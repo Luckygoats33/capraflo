@@ -250,3 +250,8 @@ textarea.txt{font-family:inherit;font-size:14px;min-height:120px}
 .grid.g4{margin-bottom:18px}.grid.g4>.card{margin-bottom:0}
 .o-ov,.nav-backdrop{background:rgba(15,15,20,.58)}.o-dlg,.o-bulk{box-shadow:0 20px 60px rgba(0,0,0,.35)}
 @media (max-width:900px){.kv{align-items:center}.grid.g4{margin-bottom:14px}}
+/* A site can set a text colour for light accents (--on-accent) and a narrower box for a tall logo (--logo, --logo-login). */
+#sidebar nav a.active,#sidebar nav a .n,.btn.primary{color:var(--on-accent,#fff)}
+.brand img{max-width:var(--logo,180px)}.login-card .logo-band img{max-width:var(--logo-login,230px)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--link)}#sidebar :focus-visible{outline-color:#fff}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:6px 18px}.help{display:block;font-weight:400;margin-top:5px}.opt{font-weight:400}
