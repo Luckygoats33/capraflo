@@ -332,3 +332,17 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 #pjForm [hidden]{display:none}
 @media (min-width:861px){.mvc{position:sticky;right:0;background:#fff;box-shadow:-1px 0 0 var(--line-2)}th.mvc{background:#f9fafb}}
 @media (max-width:860px){.pj-kind,.pj-opts{grid-template-columns:1fr}}
+
+/* Client services */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.sv-pick{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px}.sv-pick select{width:auto;margin:0;padding:5px 8px}
+.sv-chips{display:flex;flex-wrap:wrap;gap:5px}.sv-chip{font-size:12px;line-height:20px;padding:0 8px;border-radius:999px;border:1px solid #abefc6;background:var(--ok-soft);color:var(--ok-ink);white-space:nowrap}
+.sv-needs{border-color:#fedf89;background:var(--warn-soft);color:var(--warn-ink)}
+.sv-tag{font-style:normal}td .sv-tag:first-of-type{margin-left:0}b+.sv-tag{margin-left:4px!important}.sv-by{margin-top:16px}.sv-name{margin:0 0 4px}.sv-nobill{margin:0}
+.sv-n{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:34px;min-height:28px;font:inherit;font-weight:600;color:var(--blue-deep);cursor:pointer}.sv-n:hover{background:var(--hover)}
+.sv-row{display:flex;align-items:center;gap:16px;border:0;border-top:1px solid var(--line-2);margin:0;padding:12px 0;min-width:0}.sv-what{flex:1;min-width:0}.sv-what b{font-weight:600;color:var(--ink)}
+.sv-set{display:inline-flex;flex:none;background:var(--hover);border:1px solid var(--line-2);border-radius:8px;padding:2px}.sv-set label{position:relative;margin:0;font-weight:500;cursor:pointer}
+.sv-set input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sv-set span{display:block;padding:6px 12px;border-radius:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.sv-set input:checked+span{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}.sv-set input[value="has"]:checked+span{background:var(--ok-soft);color:var(--ok-ink);box-shadow:0 0 0 1px #abefc6}.sv-set input[value="needs"]:checked+span{background:var(--warn-soft);color:var(--warn-ink);box-shadow:0 0 0 1px #fedf89}
+.sv-set input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+@media (max-width:860px){.sv-row{flex-direction:column;align-items:stretch;gap:10px}.sv-set{display:flex}.sv-set label{flex:1;text-align:center}.sv-set span{padding:10px 6px}}

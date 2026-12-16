@@ -63,7 +63,7 @@
     var items = [["overview", "Overview", "Sites"]];
     if (owner) { items.push(["in-progress", "In Progress", "Sites"]); items.push(["dev-sites", "Dev Sites", "Sites"]); items.push(["sites", "Live Sites", "Sites"]); }
     // Client billing is for CapraFlo owners only. A client signed in to their own site never sees it.
-    if (owner) { items.push(["clients", "Clients", "Billing"]); items.push(["invoices", "Invoices", "Billing"]); items.push(["recurring", "Recurring", "Billing"]); }
+    if (owner) { items.push(["services", "Client services", "Clients"]); items.push(["clients", "Clients", "Billing"]); items.push(["invoices", "Invoices", "Billing"]); items.push(["recurring", "Recurring", "Billing"]); }
     return items.concat([
       ["leads", "Leads", "Inbox"],
       ["subscribers", "Subscribers", "Inbox"],
