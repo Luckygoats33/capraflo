@@ -341,11 +341,11 @@
   function leads(view) {
     var rows = scoped(state.leads);
     var q = "";
-    view.innerHTML = '<div class="card"><div class="filters"><input id="lq" type="search" placeholder="Search leads" aria-label="Search leads"><select id="ls" aria-label="Status"><option value="">All statuses</option><option>new</option><option>open</option><option>replied</option><option>closed</option><option>spam</option></select></div><div id="ll"></div></div>';
+    view.innerHTML = '<div class="card"><div class="filters"><input id="lq" type="search" placeholder="Search leads" aria-label="Search leads"><select id="ls" aria-label="Status"><option value="">All but spam</option><option>new</option><option>open</option><option>replied</option><option>closed</option><option>spam</option></select></div><div id="ll"></div></div>';
     function draw() {
       var status = $("#ls").value;
       var list = rows.filter(function (r) {
-        return (!status || r.status === status) && (!q || (r.name + r.email + r.message + r.topic).toLowerCase().indexOf(q) >= 0);
+        return (status ? r.status === status : r.status !== "spam") && (!q || (r.name + r.email + r.message + r.topic).toLowerCase().indexOf(q) >= 0);
       });
       $("#ll").innerHTML = list.length ? '<table class="t"><thead><tr><th>From</th><th>Site</th><th>Status</th><th>When</th></tr></thead><tbody>' + list.map(function (r) {
         return '<tr class="click" data-href="#/leads/' + R.esc(r.id) + '"><td data-label="From"><b>' + R.esc(r.name || "") + "</b><br>" + R.esc(r.email) + "</td><td data-label=\"Site\">" + R.esc(siteName(r.site_id)) + "</td><td data-label=\"Status\">" + R.badge(r.status) + (r.archived ? " " + R.badge("archived") : "") + "</td><td data-label=\"When\">" + R.esc(dt(r.created_at)) + "</td></tr>";
