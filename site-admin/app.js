@@ -183,7 +183,9 @@ function modal({ title, html, ok = "Confirm", danger = false }) {
 }
 
 /* ---------- dashboard ---------- */
-const leadRows = (list) => list.map((l) => { const href = "#/messages/" + encodeURIComponent(l.id); return `<tr class="click${l.archived ? " is-archived" : ""}" data-href="${href}"><td><a href="${href}"><b>${esc(l.name || "No name")}</b></a></td><td>${esc(l.topic)}</td><td>${esc(isEmail(l.email) ? l.email : l.phone)}</td><td>${badge(l.archived ? "archived" : l.status)}</td><td class="muted nowrap">${esc(when(l.created_at))}</td></tr>`; });
+/* Signup forms ask for an email only, so that stands in for the name. */
+const who = (l) => l.name || (isEmail(l.email) ? l.email : l.phone) || "No name";
+const leadRows = (list) => list.map((l) => { const href = "#/messages/" + encodeURIComponent(l.id); return `<tr class="click${l.archived ? " is-archived" : ""}" data-href="${href}"><td><a href="${href}"><b>${esc(who(l))}</b></a></td><td>${esc(l.topic)}</td><td>${esc(isEmail(l.email) ? l.email : l.phone)}</td><td>${badge(l.archived ? "archived" : l.status)}</td><td class="muted nowrap">${esc(when(l.created_at))}</td></tr>`; });
 const LEAD_HEADS = ["Name", "About", "Contact", "Status", "Received"];
 const payBadge = (o) => o.paid ? badge("paid") : o.status === "cancelled" ? "" : badge("due", "not paid");
 const orderRows = (list) => list.map((o) => `<tr class="click" data-href="#/orders/${o.id}"><td><a href="#/orders/${o.id}"><b>${esc(o.order_number)}</b></a></td><td>${esc(o.name)}</td><td>${money(o.total_cents)}</td><td>${badge(o.status, ORDER_WORD[o.status])}</td><td>${payBadge(o) || "-"}</td><td class="muted nowrap">${esc(when(o.created_at))}</td></tr>`);
@@ -228,7 +230,7 @@ function message(id) {
   const mail = isEmail(l.email), first = (l.name || "").split(/\s+/)[0], phone = tel(l.phone);
   const kv = [["Name", esc(l.name || "Not given")], mail && ["Email", `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>`], l.phone && ["Phone", `<a href="tel:${esc(phone)}">${esc(l.phone)}</a>`], l.zip && ["ZIP", esc(l.zip)], ["About", esc(l.topic)], ...(l.details || []).map(([k, v]) => [esc(k), esc(v)]), l.page && ["Sent from", esc(l.page)], ["Received", esc(when(l.created_at))], l.replied_at && ["Replied", esc(when(l.replied_at)) + (l.replied_by ? " by " + esc(l.replied_by) : "")]].filter(Boolean);
   view.innerHTML = back("#/messages", TITLES.messages) + `<div class="grid g3"><div>
-    <div class="card">${head(l.name || "No name", badge(l.archived ? "archived" : l.status))}<div class="pre">${esc(l.body || "No message was written.")}</div></div>
+    <div class="card">${head(who(l), badge(l.archived ? "archived" : l.status))}<div class="pre">${esc(l.body || "No message was written.")}</div></div>
     ${mail ? `<div class="card"><h2>Reply by email</h2><label>Your reply${first ? " to " + esc(first) : ""}<textarea id="rep" class="txt" maxlength="4000"></textarea></label><p class="muted" style="margin:0 0 12px">Sent from ${esc(CFG.name)}. Their answer goes to ${esc(CFG.inbox)}.</p><button class="btn primary" id="repBtn" type="button">Send reply</button></div>` : ""}
     </div><div><div class="card"><h2>Details</h2><div class="kv">${kv.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("")}</div>${phone ? `<div class="act"><a class="btn" href="tel:${esc(phone)}">Call</a><a class="btn" href="sms:${esc(phone)}">Text</a></div>` : ""}</div>
     <div class="card"><h2>Follow-up</h2><label>Status<select id="st">${LEAD_STATUSES.map((s) => `<option value="${s}"${s === l.status ? " selected" : ""}>${cap(s)}</option>`).join("")}</select></label><label>Private notes<textarea id="nt" class="txt" maxlength="4000">${esc(l.notes || "")}</textarea></label><div class="act" style="margin-top:4px"><button class="btn primary" id="svBtn" type="button">Save</button><button class="btn" id="arBtn" type="button">${l.archived ? "Move back" : "Archive"}</button></div></div></div></div>`;
