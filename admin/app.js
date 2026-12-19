@@ -341,7 +341,7 @@
   function leads(view) {
     var rows = scoped(state.leads);
     var q = "";
-    view.innerHTML = '<div class="card"><div class="filters"><input id="lq" type="search" placeholder="Search leads" aria-label="Search leads"><select id="ls" aria-label="Status"><option value="">All but spam</option><option>new</option><option>open</option><option>replied</option><option>closed</option><option>spam</option></select></div><div id="ll"></div></div>';
+    view.innerHTML = '<div class="card"><div class="filters"><input id="lq" type="search" placeholder="Search leads" aria-label="Search leads"><select id="ls" aria-label="Status"><option value="">All but spam</option><option>new</option><option>open</option><option>replied</option><option>converted</option><option>closed</option><option>spam</option></select></div><div id="ll"></div></div>';
     function draw() {
       var status = $("#ls").value;
       var list = rows.filter(function (r) {
@@ -362,8 +362,43 @@
     var view = $("#view");
     if (!lead || (activeSiteId() && lead.site_id !== activeSiteId())) { view.innerHTML = '<p class="muted">That lead is not on this site.</p>'; return; }
     $("#pageTitle").textContent = "Lead";
-    view.innerHTML = '<p><a href="#/leads">Back to leads</a></p><div class="card"><h2>' + R.esc(lead.topic || "General") + "</h2><p>" + R.esc(lead.name || "") + " · <a href=\"mailto:" + R.esc(lead.email) + "\">" + R.esc(lead.email) + "</a></p><p>" + R.badge(lead.status) + " · " + R.esc(siteName(lead.site_id)) + " · " + R.esc(dt(lead.created_at)) + "</p><div class=\"pre\">" + R.esc(lead.message) + "</div>" +
-      '<label>Status<select id="st">' + ["new", "open", "replied", "closed", "spam"].map(function (s) { return '<option' + (s === lead.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></label>" +
+
+    var showApprove = state.admin && state.admin.isOwner && (lead.site_id === "onecalltoday" || lead.package_name || lead.form_type === "website-package" || lead.form_type === "pro-inquiry");
+    var approveHtml = "";
+    if (showApprove) {
+      if (lead.conversion) {
+        var cv = lead.conversion;
+        approveHtml = '<div class="card"><h2>Approved into CapraFlo</h2>' +
+          '<p>' + R.badge("converted") + ' Converted ' + R.esc(dt(cv.converted_at)) + (cv.converted_by ? " by " + R.esc(cv.converted_by) : "") + '</p>' +
+          '<div class="row">' +
+            '<a class="btn primary" href="#/projects">Open Projects</a>' +
+            '<a class="btn" href="#/billing">Open Billing' + (cv.invoice_number ? " (" + R.esc(cv.invoice_number) + ")" : "") + '</a>' +
+            (cv.invoice_url ? '<a class="btn" href="' + R.esc(cv.invoice_url) + '" target="_blank" rel="noopener">Preview Draft Invoice</a>' : '') +
+          '</div>' +
+          (cv.plan_id ? '<p class="muted" style="margin-top:8px">Draft monthly billing plan created — review &amp; activate in Billing &rarr; Plans.</p>' : '<p class="muted" style="margin-top:8px">Invoice is saved as a draft (not sent yet). Review and send from Billing.</p>') +
+        '</div>';
+      } else {
+        var defPkg = lead.package_name || (lead.topic && lead.topic.indexOf("Package") >= 0 ? lead.topic : "Growth Website");
+        var defPrice = lead.package_price || (/starter.*intro/i.test(defPkg) ? "997" : /starter/i.test(defPkg) ? "1497" : /full\s*seo/i.test(defPkg) ? "4997" : /featured\+/i.test(defPkg) ? "49" : /featured/i.test(defPkg) ? "29" : /growth/i.test(defPkg) ? "2997" : "");
+        var defBilling = lead.package_billing || (/featured|monthly|\/mo/i.test(defPkg) ? "monthly" : "one-time");
+        approveHtml = '<div class="card"><h2>Approve &rarr; Client + Project + Draft Invoice</h2>' +
+          '<p class="muted">1-click creates or links the Client, opens an In Progress Project, and drafts a hosted CapraFlo invoice (not auto-sent).</p>' +
+          '<div class="grid g2">' +
+            '<label>Business name<input id="apBiz" value="' + R.esc(lead.business || lead.name || "") + '"></label>' +
+            '<label>Billing email<input id="apEmail" type="email" value="' + R.esc((lead.email && lead.email.indexOf("@") > 0) ? lead.email : "") + '"></label>' +
+            '<label>Package<input id="apPkg" value="' + R.esc(defPkg) + '"></label>' +
+            '<label>Amount ($ USD)<input id="apAmt" type="number" min="0" step="1" value="' + R.esc(defPrice) + '"></label>' +
+            '<label>Billing type<select id="apBill"><option value="one-time"' + (defBilling !== "monthly" ? " selected" : "") + '>One-time build</option><option value="monthly"' + (defBilling === "monthly" ? " selected" : "") + '>Monthly recurring</option></select></label>' +
+            '<label>Current website / domain<input id="apWeb" placeholder="https://example.com" value="' + R.esc(lead.current_website || "") + '"></label>' +
+          '</div>' +
+          '<div class="row" style="margin-top:10px"><button class="btn primary" id="approvePkg" type="button">Approve &rarr; Client + Project + Invoice</button></div>' +
+        '</div>';
+      }
+    }
+    var matchBanner = lead.suggested_match ? '<div class="card" style="border-left:4px solid #0B7285"><strong>Suggested First Match:</strong> ' + R.esc(lead.suggested_match) + '</div>' : '';
+
+    view.innerHTML = '<p><a href="#/leads">Back to leads</a></p>' + matchBanner + approveHtml + '<div class="card"><h2>' + R.esc(lead.topic || "General") + "</h2><p>" + R.esc(lead.name || "") + " · <a href=\"mailto:" + R.esc(lead.email) + "\">" + R.esc(lead.email) + "</a></p><p>" + R.badge(lead.status) + " · " + R.esc(siteName(lead.site_id)) + " · " + R.esc(dt(lead.created_at)) + "</p><div class=\"pre\">" + R.esc(lead.message) + "</div>" +
+      '<label>Status<select id="st">' + ["new", "open", "replied", "converted", "closed", "spam"].map(function (s) { return '<option' + (s === lead.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></label>" +
       '<label>Internal notes<textarea id="notes">' + R.esc(lead.notes || "") + "</textarea></label>" +
       '<div class="row"><button class="btn primary" id="saveLead" type="button">Save</button><button class="btn" id="arc" type="button">' + (lead.archived ? "Unarchive" : "Archive") + "</button></div></div>" +
       '<div class="card"><h2>Reply</h2><p class="muted">Replies are logged and the lead is marked replied.</p><label>Message<textarea id="reply"></textarea></label><button class="btn primary" id="sendReply" type="button">Send reply</button>' +
@@ -371,6 +406,24 @@
     $("#saveLead").onclick = function () { act({ action: "leads.update", site_id: lead.site_id, id: lead.id, status: $("#st").value, notes: $("#notes").value }); };
     $("#arc").onclick = function () { act({ action: "leads.archive", site_id: lead.site_id, id: lead.id, archived: !lead.archived }); };
     $("#sendReply").onclick = function () { act({ action: "leads.reply", site_id: lead.site_id, id: lead.id, reply: $("#reply").value }); };
+    var apBtn = $("#approvePkg");
+    if (apBtn) apBtn.onclick = function () {
+      apBtn.disabled = true;
+      apBtn.textContent = "Creating...";
+      act({
+        action: "leads.approve_package",
+        site_id: lead.site_id,
+        id: lead.id,
+        business: $("#apBiz").value,
+        contact_name: lead.name || "",
+        email: $("#apEmail").value,
+        phone: lead.phone || "",
+        package_name: $("#apPkg").value,
+        amount_dollars: $("#apAmt").value,
+        billing_type: $("#apBill").value,
+        current_website: $("#apWeb").value
+      });
+    };
   }
 
   function subscribers(view) {

@@ -346,3 +346,5 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 .sv-set input:checked+span{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}.sv-set input[value="has"]:checked+span{background:var(--ok-soft);color:var(--ok-ink);box-shadow:0 0 0 1px #abefc6}.sv-set input[value="needs"]:checked+span{background:var(--warn-soft);color:var(--warn-ink);box-shadow:0 0 0 1px #fedf89}
 .sv-set input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 @media (max-width:860px){.sv-row{flex-direction:column;align-items:stretch;gap:10px}.sv-set{display:flex}.sv-set label{flex:1;text-align:center}.sv-set span{padding:10px 6px}}
+
+.b-converted { background: #dcfce7; color: #166534; }
