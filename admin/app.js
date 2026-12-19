@@ -304,9 +304,16 @@
       chartCard("Web host", "Where each domain is served" + (go ? " · click to filter" : ""), '<div class="donut-wrap">' + donut(hosts, total, total === 1 ? "site" : "sites", go ? "host" : "") + legend(hosts, total, go ? "host" : "") + "</div>") +
       chartCard("DNS provider", "Authoritative nameservers" + (go ? " · click to filter" : ""), bars(dns, total, false, go ? "dns" : "")) +
       attentionCard(list) + "</div>";
+    if (activeSiteId() === "onecalltoday") html += '<div id="octProStats"><section class="card" style="margin-top:16px"><p class="muted">Loading One Call Today Pro Performance…</p></section></div>';
     html += '<section class="card chart traffic" id="traffic"><header class="ch-h"><div><h2>Cloudflare traffic &amp; errors</h2><span class="ch-s">Last 7 days (UTC) · requests, 4xx and 5xx per zone</span></div><span class="ch-s" id="trMeta"></span></header><div id="trBody"><div class="tr-skel"><span></span><span></span><span></span><span></span></div></div></section>';
     view.innerHTML = html;
     wireGo(view);
+    if (activeSiteId() === "onecalltoday") {
+      api("/api/admin/pro-stats").then(function (ps) {
+        var box = $("#octProStats", view);
+        if (box) box.innerHTML = renderProStatsCard(ps);
+      }).catch(function () {});
+    }
     loadAnalytics().then(function (d) { drawTraffic(d); var c = view.querySelector(".attention"); if (c) { c.outerHTML = attentionCard(list, d); } }).catch(function (e) {
       var b = $("#trBody"); if (b) b.innerHTML = '<p class="muted tr-err">' + R.esc(e.message || "Could not load Cloudflare analytics.") + "</p>";
       var k = $("#kReq"), ks = $("#kReqS"); if (k) k.textContent = "–"; if (ks) ks.textContent = "Analytics unavailable";
@@ -634,12 +641,36 @@
     return t.essential.map(function (e) { return e; });
   }
 
+
+  function renderProStatsCard(ps) {
+    var t = (ps && ps.totals) || { call_clicks_7d: 0, quote_clicks_7d: 0, profile_views_7d: 0, call_clicks_30d: 0, quote_clicks_30d: 0, profile_views_30d: 0, call_clicks: 0, quote_clicks: 0, profile_views: 0 };
+    var pros = (ps && ps.pros) || [];
+    var kpis = '<div class="kpis" style="margin-bottom:14px">' +
+      kpi("Calls · 7d / 30d", t.call_clicks_7d + " / " + t.call_clicks_30d, t.call_clicks + " all-time Call Now clicks", "ok") +
+      kpi("Quotes · 7d / 30d", t.quote_clicks_7d + " / " + t.quote_clicks_30d, t.quote_clicks + " all-time Request Quote clicks", "blue") +
+      kpi("Profile views · 30d", t.profile_views_30d, t.profile_views + " all-time /pros/ views") +
+      "</div>";
+    var body = pros.length
+      ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Pro</th><th>Calls (7d / 30d / All)</th><th>Quotes (7d / 30d / All)</th><th>Profile Views (30d / All)</th><th>Last Activity</th></tr></thead><tbody>' +
+        pros.map(function (p) {
+          return '<tr><td><strong>' + R.esc(p.pro_name) + '</strong> <span class="muted">(' + R.esc(p.pro_slug) + ')</span></td>' +
+            '<td class="tnum">' + p.call_clicks_7d + ' / ' + p.call_clicks_30d + ' / <strong>' + p.call_clicks + '</strong></td>' +
+            '<td class="tnum">' + p.quote_clicks_7d + ' / ' + p.quote_clicks_30d + ' / <strong>' + p.quote_clicks + '</strong></td>' +
+            '<td class="tnum">' + p.profile_views_30d + ' / <strong>' + p.profile_views + '</strong></td>' +
+            '<td class="muted tnum">' + (p.last_event_at ? R.esc(dt(p.last_event_at)) : "–") + '</td></tr>';
+        }).join("") +
+        '</tbody></table></div>'
+      : emptyRow("No Call Now, Quote, or Profile View clicks recorded yet. Live clicks from onecalltoday.com appear here automatically.");
+    return '<section class="card" style="margin-top:16px"><header class="ch-h"><div><h2>Pro Performance (Calls &amp; Quotes)</h2><span class="ch-s">Live per-pro Call Now clicks, Request Quote clicks, and /pros/ profile views on onecalltoday.com</span></div></header>' + kpis + body + '</section>';
+  }
+
   function drawSiteDetail(view, d) {
     var s = d.site, hs = d.hosting, em = d.email, an = d.analytics, cm = d.commerce, q = d.quick, h = s.health || {};
     var own = q.own_admin && q.own_admin.exists;
     var out = '<p><a href="#/sites">Back to Live Sites</a></p><div class="card site-card"><div class="sect"><div><p class="eyebrow">Site backend</p><div class="name">' + R.esc(s.name) + '</div></div><div class="tagrow">' + R.badge(s.status) + "</div></div>" +
       hostPills(d.hosting_live) + '<div class="actions"><a class="btn primary" target="_blank" rel="noopener" href="' + R.esc(q.live_url) + '">Live Site</a>' + adminBtn(own ? q.own_admin.url : q.admin_login_url, true) + '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.preview_url) + '">Preview</a><a class="btn" href="' + R.esc(q.settings_hash) + '">Settings</a></div>' +
       (own || q.admin_login_url ? "" : '<p class="muted">This site has no separate /admin/ yet. Its repo is separate, so nothing was added there. Leads and settings are still available in this backend.</p>') + "</div>";
+    if (d.pro_stats) out += renderProStatsCard(d.pro_stats);
     out += '<div class="grid g2"><div class="card"><h2>Hosting &amp; infrastructure</h2>' + kvRows([
       ["Cloudflare Pages project", hs.pages_project],
       ["Preview", link(hs.preview_url) + ' <span class="muted">HTTP ' + R.esc(hs.preview_status) + "</span>", 1],
