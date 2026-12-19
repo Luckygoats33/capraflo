@@ -63,7 +63,7 @@
     $("#loginMsg").textContent = msg || "";
   }
 
-  var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1, "sign-in-log": 1 };
+  var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1, "sign-in-log": 1, security: 1 };
   var BILL_PAGES = { clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
   function bill() {
     if (!BILL) BILL = window.CFBilling({ api: api, toast: toast, R: R, $: $, $$: $$, dt: dt, route: route, demo: DEMO });
@@ -104,7 +104,7 @@
   function setMeta(text) { var m = $("#tbMeta"); if (m) m.textContent = text || ""; }
   function setSub(text) { var m = $("#pageSub"); if (m) m.textContent = text || ""; }
   function sil() {
-    if (!SIL) SIL = window.CFSignInLog({ api: api, toast: toast, R: R, $: $, $$: $$, demo: DEMO, searchIcon: SEARCH, setSub: setSub, setMeta: setMeta });
+    if (!SIL) SIL = window.CFSignInLog({ api: api, toast: toast, R: R, $: $, $$: $$, demo: DEMO, searchIcon: SEARCH, setSub: setSub, setMeta: setMeta, getSites: function () { return state.sites; } });
     return SIL;
   }
   function liveRefresh() { return DEMO ? Promise.resolve(route()) : reloadLive().then(route); }
@@ -120,8 +120,8 @@
     var parts = (location.hash || "#/overview").replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     var id = decodeURIComponent(parts[1] || "");
-    if ((name === "sites" || name === "dev-sites" || name === "in-progress" || name === "services" || name === "sign-in-log" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
-    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", "in-progress": "In Progress", services: "Client services", clients: "Clients", invoices: "Invoices", recurring: "Recurring", "sign-in-log": "Sign-In Log" };
+    if ((name === "sites" || name === "dev-sites" || name === "in-progress" || name === "services" || name === "sign-in-log" || name === "security" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
+    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", "in-progress": "In Progress", services: "Client services", clients: "Clients", invoices: "Invoices", recurring: "Recurring", "sign-in-log": "Sign-In Log", security: "Sign-In Log" };
     state.refresh = null;
     paintShell(titles[name] || "Overview", id && name === "sites" ? "site-detail" : name);
     var view = $("#view");
@@ -136,7 +136,7 @@
     else if (name === "email-log") emailLog(view);
     else if (name === "settings") settings(view, id);
     else if (name === "team") team(view);
-    else if (name === "sign-in-log") { state.refresh = function () { return sil().refresh(view, state.actor); }; sil().render(view, state.actor); }
+    else if (name === "sign-in-log" || name === "security") { var subTab = parts[1] || ""; state.refresh = function () { return sil().refresh(view, state.actor, subTab); }; sil().render(view, state.actor, subTab); }
     else if (name === "sites") liveSites(view);
     else if (name === "dev-sites") devSites(view);
     else if (name === "in-progress") proj().route(parts, view);
@@ -603,7 +603,16 @@
           (s.repo_url ? '<a class="ibtn" href="' + R.esc(s.repo_url) + '" target="_blank" rel="noopener" data-tip="GitHub repo · ' + R.esc(s.repo_url.replace("https://github.com/", "")) + '" aria-label="Open GitHub repo for ' + R.esc(s.name) + '">' + I_REPO + "</a>" : '<span class="ibtn off" data-tip="No Luckygoats33 repo mapped to this site">' + I_REPO + "</span>") +
           '<a class="ibtn" href="https://dnschecker.org/#A/' + R.esc(s.domain) + '" target="_blank" rel="noopener" data-tip="Live DNS check · ' + R.esc((s.hosting && s.hosting.a || []).join(", ") || s.domain) + '" aria-label="Live DNS check for ' + R.esc(s.domain) + '">' + I_DNS + "</a>" +
           '<a class="ibtn" href="#/sites/' + R.esc(s.id) + '" data-tip="Backend details" aria-label="Backend details for ' + R.esc(s.name) + '">' + I_DETAILS + "</a>";
-        return '<tr class="click" data-href="#/sites/' + R.esc(s.id) + '"><td data-label="Site"><div class="cell-site">' + fav(s.name, s.brand_color, s.domain) + '<div class="cs-t"><a class="dev-name" href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a><span class="dev-sub mono">' + R.esc(s.domain) + "</span></div></div></td>" +
+        var u = s.usage, pulse = "";
+        if (u) {
+          if (u.sign_ins_30d > 0) {
+            var ago = u.last_sign_in_at ? R.ago(u.last_sign_in_at) : "";
+            pulse = '<span class="pulse pulse-on" data-tip="' + R.esc((u.unique_users_30d || 1) + " unique user(s) in 30d" + (u.last_sign_in_email ? " · Last: " + u.last_sign_in_email : "")) + '"><i></i>Active · ' + u.sign_ins_30d + (u.sign_ins_30d === 1 ? " login" : " logins") + " (30d)" + (ago ? " · Last " + R.esc(ago) : "") + "</span>";
+          } else {
+            pulse = '<span class="pulse pulse-off" data-tip="No admin logins recorded in the last 30 days"><i></i>Quiet · No logins (30d)</span>';
+          }
+        }
+        return '<tr class="click" data-href="#/sites/' + R.esc(s.id) + '"><td data-label="Site"><div class="cell-site">' + fav(s.name, s.brand_color, s.domain) + '<div class="cs-t"><a class="dev-name" href="#/sites/' + R.esc(s.id) + '">' + R.esc(s.name) + '</a><span class="dev-sub mono">' + R.esc(s.domain) + "</span>" + pulse + "</div></div></td>" +
           '<td data-label="Status">' + siteStatus(s) + "</td>" +
           '<td data-label="Host">' + pill(hostOf(s)) + "</td>" +
           '<td data-label="DNS">' + pill(dnsOf(s)) + "</td>" +
@@ -866,7 +875,8 @@
       ["ballast-gym", "Ballast Gym", "ballast-gym.com", "#22262E"],
     ];
     state.sites = defs.map(function (d) {
-      return { id: d[0], name: d[1], domain: d[2], brand_color: d[3], is_active: true, admin_url: S.HUB_ADMIN_URL, email_from: "noreply@" + d[2], notify_email: "leads@" + d[2], notify_cc: [], allowed_origins: ["https://" + d[2], "https://www." + d[2], S.HUB_ORIGIN, S.HUB_ORIGIN_WWW] };
+      var demoU = d[0] === "goatarma" ? { sign_ins_30d: 12, unique_users_30d: 2, last_sign_in_at: new Date(Date.now() - 2 * 3600e3).toISOString(), last_sign_in_email: "admin@goatarma.example" } : d[0] === "ballast-gym" ? { sign_ins_30d: 4, unique_users_30d: 1, last_sign_in_at: new Date(Date.now() - 2 * 864e5).toISOString(), last_sign_in_email: "gym@example.com" } : { sign_ins_30d: 0, unique_users_30d: 0, last_sign_in_at: null, last_sign_in_email: null };
+      return { id: d[0], name: d[1], domain: d[2], brand_color: d[3], is_active: true, admin_url: S.HUB_ADMIN_URL, email_from: "noreply@" + d[2], notify_email: "leads@" + d[2], notify_cc: [], allowed_origins: ["https://" + d[2], "https://www." + d[2], S.HUB_ORIGIN, S.HUB_ORIGIN_WWW], usage: demoU };
     });
     state.leads = [
       { id: "l1", site_id: "goatarma", name: "Alex Rivera", email: "alex@example.com", topic: "General", message: "Do you service the coast?", status: "new", archived: false, created_at: new Date().toISOString(), notes: "", reply_count: 0 },

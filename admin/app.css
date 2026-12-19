@@ -356,3 +356,15 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 .sil .sil-when{white-space:nowrap}
 .sil .sil-fail{color:var(--bad-ink)}
 .sil td[data-label="Where"] .dev-sub{white-space:normal}
+
+/* Security tabs, buttons & Usage Pulse */
+.sec-tabs{display:flex;gap:4px;margin:0 0 16px;padding:4px;background:var(--side);border:1px solid var(--line);border-radius:10px;width:fit-content}
+.sec-tab{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:7px;font-size:13px;font-weight:500;color:var(--ink-2);transition:background .12s,color .12s}
+.sec-tab:hover{color:var(--ink);background:rgba(255,255,255,.6)}
+.sec-tab.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(16,24,40,.06)}
+.aud-sel{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;font-size:13px;color:var(--ink-2)}
+.btn.danger{background:var(--bad-soft);color:var(--bad-ink);border-color:#fecdca}.btn.danger:hover{background:#fee4e2}
+.pulse{display:inline-flex;align-items:center;gap:5px;margin-top:3px;font-size:11.5px;line-height:1.25;white-space:nowrap}
+.pulse i{width:6px;height:6px;border-radius:50%;flex:none}
+.pulse-on{color:var(--ok-ink)}.pulse-on i{background:var(--ok)}
+.pulse-off{color:var(--muted-2)}.pulse-off i{background:var(--muted-2)}
