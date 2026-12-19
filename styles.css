@@ -420,7 +420,7 @@ h1, h2, h3, h4, .display {
 }
 .footer-top {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 1.45fr 1fr 1fr 1fr 1fr;
   gap: 36px;
   margin-bottom: 40px;
 }
@@ -1346,4 +1346,241 @@ h1, h2, h3, h4, .display {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
+}
+
+
+/* === Lead Engine: Audit & Industry Pages === */
+.audit-hero { padding: 64px 0 72px; }
+.audit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 52px;
+  align-items: start;
+}
+.audit-hero h1 {
+  font-size: clamp(2.35rem, 4.6vw, 3.6rem);
+  margin-bottom: 18px;
+  max-width: 15ch;
+}
+.audit-points {
+  margin-top: 28px;
+  display: grid;
+  gap: 14px;
+}
+.audit-point {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.audit-point-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--sky);
+  color: var(--blue-deep);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.audit-point h3 { font-size: 1.05rem; margin-bottom: 4px; }
+.audit-point p { font-size: 0.88rem; color: var(--muted); }
+
+.audit-card {
+  background: var(--card);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  border-radius: var(--radius);
+  padding: 30px 28px;
+  box-shadow: var(--shadow-lg);
+}
+.audit-card-head { margin-bottom: 22px; }
+.audit-card-head h2 { font-size: 1.6rem; margin-bottom: 6px; }
+.audit-card-head p { font-size: 0.9rem; color: var(--muted); }
+
+.audit-form { display: grid; gap: 14px; }
+.audit-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: grid; gap: 6px; }
+.field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: 0.01em;
+}
+.field label .opt { font-weight: 500; color: var(--muted-soft); }
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid rgba(11, 31, 58, 0.16);
+  border-radius: var(--radius-sm);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  color: var(--navy);
+  background: #ffffff;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.hp-field {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.form-status {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.form-status.is-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+.form-status.is-ok {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+.audit-note {
+  font-size: 0.78rem;
+  color: var(--muted-soft);
+  margin-top: 2px;
+}
+
+.portfolio-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.portfolio-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.portfolio-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.portfolio-card {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: inherit !important;
+  transition: transform 0.2s var(--ease), border-color 0.2s, box-shadow 0.2s;
+}
+.portfolio-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-lg);
+}
+.portfolio-card .tag { align-self: flex-start; margin-bottom: 12px; }
+.portfolio-card h3 { font-size: 1.18rem; margin-bottom: 6px; }
+.portfolio-card p { font-size: 0.86rem; color: var(--muted); flex: 1; }
+.portfolio-domain {
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.audit-banner {
+  background: linear-gradient(135deg, #0b1f3a 0%, #153566 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 44px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto;
+  gap: 32px;
+  align-items: center;
+  box-shadow: var(--shadow-lg);
+}
+.audit-banner .eyebrow { color: #93c5fd; margin-bottom: 12px; }
+.audit-banner .eyebrow::before { background: #93c5fd; }
+.audit-banner h2 {
+  color: #ffffff;
+  font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+  margin-bottom: 10px;
+}
+.audit-banner p { color: rgba(255, 255, 255, 0.82); max-width: 56ch; font-size: 0.96rem; }
+.audit-banner-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn-light {
+  background: #ffffff;
+  color: var(--navy) !important;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.35);
+}
+.btn-light:hover { background: #eef5ff; color: var(--navy) !important; }
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.check-card {
+  padding: 24px 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.check-card h3 { font-size: 1.18rem; margin-bottom: 8px; }
+.check-card p { font-size: 0.9rem; color: var(--muted); }
+
+.industry-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.industry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--navy);
+  box-shadow: var(--shadow);
+  transition: transform 0.2s var(--ease), border-color 0.2s;
+}
+.industry-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--blue);
+  color: var(--blue-deep);
+}
+
+@media (max-width: 1024px) {
+  .portfolio-grid { grid-template-columns: repeat(2, 1fr); }
+  .check-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .audit-grid,
+  .audit-banner { grid-template-columns: 1fr; }
+  .audit-banner { padding: 34px 26px; }
+}
+@media (max-width: 640px) {
+  .audit-form-row,
+  .portfolio-grid,
+  .portfolio-grid.cols-3,
+  .portfolio-grid.cols-2,
+  .check-grid { grid-template-columns: 1fr; }
+  .audit-card { padding: 24px 20px; }
 }

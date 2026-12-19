@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /site-admin/
+Disallow: /invoice/
+
+Sitemap: https://capraflo.com/sitemap.xml
