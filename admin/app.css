@@ -368,3 +368,33 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 .pulse i{width:6px;height:6px;border-radius:50%;flex:none}
 .pulse-on{color:var(--ok-ink)}.pulse-on i{background:var(--ok)}
 .pulse-off{color:var(--muted-2)}.pulse-off i{background:var(--muted-2)}
+
+/* Prospects (admin/prospects.js). Oregon Coast contractor lead list, owners only. */
+.pr-kpis{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:1280px){.pr-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:720px){.pr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pr-filters select{width:auto;min-width:150px;max-width:260px;height:32px;padding:0 8px;margin:0;font-size:12.5px}
+.pr-name{display:block;font-weight:600;color:var(--ink)}
+.pr-tier{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.pr-t1{background:#fef3f2;color:#b42318;border-color:#fecdca}
+.pr-t2{background:#fffaeb;color:#b54708;border-color:#fedf89}
+.pr-t3{background:var(--blue-soft);color:var(--blue-deep);border-color:#c7d7fe}
+.pr-t4{background:var(--ok-soft);color:var(--ok-ink);border-color:#abefc6}
+.pr-webcell{min-width:220px;max-width:340px}
+.pr-web{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-pills{display:flex;flex-direction:column;gap:3px;align-items:flex-start;margin-top:4px}
+.pr-issues{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+.pr-tel{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.pr-status{width:auto;min-width:112px;margin:0;padding:5px 8px;font-size:12.5px;border-radius:7px}
+.pr-s-contacted{background:var(--blue-soft)}.pr-s-replied,.pr-s-meeting{background:#fffaeb}.pr-s-won{background:var(--ok-soft)}.pr-s-skip{color:var(--muted)}
+.pr-note{display:block;max-width:200px;text-align:left;background:none;border:1px dashed var(--line);border-radius:7px;padding:4px 8px;font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:normal}
+.pr-note.has{border-style:solid;color:var(--ink-2);background:#fff}
+.pr-note:hover{border-color:var(--blue);color:var(--blue-deep)}
+.pr-pager{display:flex;align-items:center;gap:10px;padding:12px 16px 12px 20px;border-top:1px solid var(--line);font-size:12.5px}
+.pr-pager .grow{flex:1}
+.pr-pg{color:var(--muted)}
+.pr-f{display:block;margin:0 0 12px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.pr-f input,.pr-f select,.pr-f textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+.pr-edit{margin-bottom:0}
+.pr-note{white-space:nowrap;max-width:none}
+.pr-table td{vertical-align:top}
