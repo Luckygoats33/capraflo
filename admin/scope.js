@@ -71,7 +71,7 @@
       ["email-log", "Email log", "Email"],
       ["settings", "Settings", "Workspace"],
       ["team", "Team", "Workspace"],
-    ]);
+    ].concat(owner ? [["sign-in-log", "Sign-In Log", "Workspace"]] : []));
   }
 
   root.CFScope = {

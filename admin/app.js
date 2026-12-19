@@ -7,6 +7,7 @@
   var PROJ = null; // admin/projects.js, made on first use
   var SERV = null; // admin/services.js, made on first use
   var BILL = null; // admin/billing.js, made on first use
+  var SIL = null; // admin/signin-log.js, made on first use
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var params = new URLSearchParams(location.search);
@@ -62,7 +63,7 @@
     $("#loginMsg").textContent = msg || "";
   }
 
-  var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1 };
+  var DASH_PAGES = { overview: 1, sites: 1, "dev-sites": 1, "sign-in-log": 1 };
   var BILL_PAGES = { clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
   function bill() {
     if (!BILL) BILL = window.CFBilling({ api: api, toast: toast, R: R, $: $, $$: $$, dt: dt, route: route, demo: DEMO });
@@ -102,6 +103,10 @@
   }
   function setMeta(text) { var m = $("#tbMeta"); if (m) m.textContent = text || ""; }
   function setSub(text) { var m = $("#pageSub"); if (m) m.textContent = text || ""; }
+  function sil() {
+    if (!SIL) SIL = window.CFSignInLog({ api: api, toast: toast, R: R, $: $, $$: $$, demo: DEMO, searchIcon: SEARCH, setSub: setSub, setMeta: setMeta });
+    return SIL;
+  }
   function liveRefresh() { return DEMO ? Promise.resolve(route()) : reloadLive().then(route); }
   function checkedAt(list) {
     var t = 0;
@@ -115,8 +120,8 @@
     var parts = (location.hash || "#/overview").replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     var id = decodeURIComponent(parts[1] || "");
-    if ((name === "sites" || name === "dev-sites" || name === "in-progress" || name === "services" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
-    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", "in-progress": "In Progress", services: "Client services", clients: "Clients", invoices: "Invoices", recurring: "Recurring" };
+    if ((name === "sites" || name === "dev-sites" || name === "in-progress" || name === "services" || name === "sign-in-log" || BILL_PAGES[name]) && !state.actor.isOwner) name = "overview";
+    var titles = { overview: "Overview", leads: "Leads", subscribers: "Subscribers", templates: "Templates", "email-log": "Email log", settings: "Settings", team: "Team", sites: "Live Sites", "dev-sites": "Dev Sites", "in-progress": "In Progress", services: "Client services", clients: "Clients", invoices: "Invoices", recurring: "Recurring", "sign-in-log": "Sign-In Log" };
     state.refresh = null;
     paintShell(titles[name] || "Overview", id && name === "sites" ? "site-detail" : name);
     var view = $("#view");
@@ -131,6 +136,7 @@
     else if (name === "email-log") emailLog(view);
     else if (name === "settings") settings(view, id);
     else if (name === "team") team(view);
+    else if (name === "sign-in-log") { state.refresh = function () { return sil().refresh(view, state.actor); }; sil().render(view, state.actor); }
     else if (name === "sites") liveSites(view);
     else if (name === "dev-sites") devSites(view);
     else if (name === "in-progress") proj().route(parts, view);

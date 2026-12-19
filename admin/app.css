@@ -348,3 +348,11 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 @media (max-width:860px){.sv-row{flex-direction:column;align-items:stretch;gap:10px}.sv-set{display:flex}.sv-set label{flex:1;text-align:center}.sv-set span{padding:10px 6px}}
 
 .b-converted { background: #dcfce7; color: #166534; }
+
+
+/* Sign-In Log */
+.sil td{vertical-align:top}
+.sil .sil-who{font-weight:500;color:var(--ink)}
+.sil .sil-when{white-space:nowrap}
+.sil .sil-fail{color:var(--bad-ink)}
+.sil td[data-label="Where"] .dev-sub{white-space:normal}
