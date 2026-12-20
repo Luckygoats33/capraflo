@@ -74,6 +74,10 @@
       out += EM;
       if (fb) out += '<span class="pr-sep"> · </span><a class="pr-fb" href="' + esc(fb) + '" target="_blank" rel="noopener noreferrer" title="' + esc(fb) + '">Facebook</a>';
       out += "</span>";
+      var cp = safeUrl(p.contact_page), cf = safeUrl(p.contact_form_url), links = [];
+      if (cp) links.push('<a class="pr-cp" href="' + esc(cp) + '" target="_blank" rel="noopener noreferrer" title="' + esc(cp) + '">Contact page</a>');
+      if (cf && cf !== cp) links.push('<a class="pr-cf" href="' + esc(cf) + '" target="_blank" rel="noopener noreferrer" title="' + esc(cf) + '">Contact form</a>');
+      if (links.length) out += '<span class="pr-cline pr-clinks">' + links.join('<span class="pr-sep"> · </span>') + "</span>";
       return out;
     }
     function issueLine(p) {
@@ -366,10 +370,19 @@
       var alt = [];
       if (d.phone) alt.push("call " + esc(d.phone));
       if (d.facebook) alt.push('<a href="' + esc(d.facebook) + '" target="_blank" rel="noopener noreferrer">message them on Facebook</a>');
+      var cf = safeUrl(p.contact_form_url), cp = safeUrl(p.contact_page);
+      if (cf) alt.push('<a href="' + esc(cf) + '" target="_blank" rel="noopener noreferrer">use their contact form</a>');
+      else if (cp) alt.push('<a href="' + esc(cp) + '" target="_blank" rel="noopener noreferrer">use their contact page</a>');
+      var reach = [];
+      if (d.phone) reach.push('<a href="tel:' + esc(String(d.phone).replace(/[^\d+]/g, "")) + '">' + esc(d.phone) + "</a>");
+      if (d.facebook) reach.push('<a href="' + esc(d.facebook) + '" target="_blank" rel="noopener noreferrer">Facebook</a>');
+      if (cp) reach.push('<a href="' + esc(cp) + '" target="_blank" rel="noopener noreferrer">Contact page</a>');
+      if (cf && cf !== cp) reach.push('<a href="' + esc(cf) + '" target="_blank" rel="noopener noreferrer">Contact form</a>');
       wrap.innerHTML = '<form class="card bl-dlg pr-draft" role="dialog" aria-modal="true" aria-label="Email draft" novalidate onsubmit="return false"><h2>Email draft · ' + esc(p.business_name) + "</h2>" +
         '<p class="pr-draft-note">Draft only. Nothing is sent from here. Edit anything below, then open it in your email app or copy it.</p>' +
         '<div class="pr-to-row"><label class="pr-f">To<input name="to" type="text" value="' + esc(d.to) + '" placeholder="No email on file. Add one here" autocomplete="off" spellcheck="false"></label><button type="button" class="btn sm" data-copy="to" style="margin-bottom:10px">Copy</button></div>' +
         (noEmail ? '<p class="pr-noemail">No email on file for ' + esc(p.business_name) + ". The draft is ready below" + (alt.length ? "; you could also " + alt.join(" or ") : "") + ".</p>" : "") +
+        (!noEmail && reach.length ? '<p class="pr-draft-note pr-reach">Other ways to reach them: ' + reach.join(" · ") + "</p>" : "") +
         '<div class="pr-subj-row"><label class="pr-f">Subject<input name="subject" type="text" value="' + esc(d.subject) + '" maxlength="200"></label><button type="button" class="btn sm" data-copy="subject" style="margin-bottom:10px">Copy subject</button></div>' +
         '<label class="pr-f">Message<textarea name="body" rows="14">' + esc(d.body) + "</textarea></label>" +
         '<div class="row"><button type="button" class="btn sm" data-copy="body">Copy body</button><button type="button" class="btn sm" data-copy="all">Copy all</button><span class="grow"></span>' +

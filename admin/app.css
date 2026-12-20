@@ -547,3 +547,7 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
   .pr-toolbar .pr-filters select { max-width: 170px; }
   .pr-toolbar .search { flex-basis: 180px; }
 }
+
+/* Prospects Contact column: contact page / contact form links */
+.pr-contact .pr-clinks { flex-wrap: wrap; white-space: normal; overflow: visible; }
+.pr-contact .pr-clinks a { display: inline; flex: none; font-size: 12px; white-space: nowrap; }
