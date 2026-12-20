@@ -63,30 +63,53 @@
     }
     function telHref(ph) { var d = String(ph || "").replace(/[^\d+]/g, ""); return d ? "tel:" + d : ""; }
 
+    function emailsOf(p) { return String(p.email || "").split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
+    function contactCell(p) {
+      var tel = telHref(p.phone), out = "";
+      out += p.phone ? (tel ? '<a class="pr-tel" href="' + esc(tel) + '">' + esc(p.phone) + "</a>" : '<span class="pr-tel">' + esc(p.phone) + "</span>") : '<span class="muted pr-none">No phone</span>';
+      var em = emailsOf(p);
+      var EM = em.length ? '<a class="pr-mail" href="mailto:' + esc(em.join(",")) + '" title="' + esc(String(p.email)) + '">' + esc(em[0]) + (em.length > 1 ? " +" + (em.length - 1) : "") + "</a>" : '<span class="muted pr-none" title="No email on file">No email</span>';
+      var fb = safeUrl(p.facebook_url);
+      out += '<span class="pr-cline">';
+      out += EM;
+      if (fb) out += '<span class="pr-sep"> · </span><a class="pr-fb" href="' + esc(fb) + '" target="_blank" rel="noopener noreferrer" title="' + esc(fb) + '">Facebook</a>';
+      out += "</span>";
+      return out;
+    }
+    function issueLine(p) {
+      var g = p.site_status_group || "";
+      var cls = g === "No website found" ? "b-new" : g === "Social/directory only" ? "b-open" : g === "Live website" ? "b-sent" : g === "Broken / down / SSL error" ? "b-failed" : "b-private";
+      var iss = String(p.audit_issues || "").replace(/\s*\((https?:\/\/[^)]+)\)/g, "").replace(/\s{2,}/g, " ").trim();
+      var full = [p.site_status, iss].filter(Boolean).join(" · ");
+      var SHORT = { "No website found": "No website", "Social/directory only": "Social only", "Live website": "Live site", "Broken / down / SSL error": "Broken / SSL", "Live (HTTP only or not mobile)": "HTTP / not mobile" };
+      return { badge: g ? '<span class="badge ' + cls + '" title="' + esc(g + (p.site_status && p.site_status !== g ? " · " + p.site_status : "")) + '">' + esc(SHORT[g] || g) + "</span>" : "", issues: iss, full: full };
+    }
     function row(p) {
       var site = safeUrl(p.website), fb = safeUrl(p.facebook_url);
-      var web = site ? '<a class="pr-web" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer">' + esc(host(site)) + "</a>"
+      var web = site ? '<a class="pr-web" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer" title="' + esc(site) + '">' + esc(host(site)) + "</a>"
         : fb ? '<a class="pr-web" href="' + esc(fb) + '" target="_blank" rel="noopener noreferrer">Facebook</a>'
         : '<span class="muted">No website</span>';
-      var tel = telHref(p.phone);
-      var phone = p.phone ? (tel ? '<a class="pr-tel" href="' + esc(tel) + '">' + esc(p.phone) + "</a>" : esc(p.phone)) : '<span class="muted">No phone</span>';
-      if (p.email) phone += '<a class="dev-sub" href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>";
-      var reviews = p.review_count ? '<span class="dev-sub">' + (p.rating ? esc(p.rating) + "★ · " : "") + fmt(p.review_count) + (p.review_count === 1 ? " review" : " reviews") + "</span>" : "";
+      var il = issueLine(p);
+      var showIss = il.issues && il.issues !== "No issues found" && !/^none/i.test(il.issues);
+      var meta = [p.ccb_number ? "CCB " + p.ccb_number : "No CCB #", p.review_count ? (p.rating ? p.rating + "★ · " : "") + fmt(p.review_count) + (p.review_count === 1 ? " review" : " reviews") : ""].filter(Boolean).join(" · ");
       var notes = String(p.notes || "").trim();
+      var place = (p.city || "—") + (p.county ? " · " + p.county : "");
+      var tradeShort = String(p.trade || "").split(" / ")[0] || "—";
       return "<tr data-pr-row=\"" + p.id + "\">" +
-        '<td data-label="Business"><span class="pr-name">' + esc(p.business_name) + "</span>" + (p.ccb_number ? '<span class="dev-sub mono">CCB ' + esc(p.ccb_number) + "</span>" : '<span class="dev-sub">No CCB # on file</span>') + reviews + "</td>" +
-        '<td data-label="City / County"><span>' + esc(p.city || "—") + '</span><span class="dev-sub">' + esc(p.county || "") + (p.county ? " County" : "") + "</span></td>" +
-        '<td data-label="Trade">' + esc(p.trade || "—") + "</td>" +
+        '<td data-label="Business" class="pr-biz"><span class="pr-name" title="' + esc(p.business_name) + '">' + esc(p.business_name) + '</span><span class="pr-meta">' + esc(meta) + "</span></td>" +
+        '<td data-label="City / County"><span class="pr-place" title="' + esc(place + (p.county ? " County" : "")) + '">' + esc(place) + "</span></td>" +
+        '<td data-label="Trade"><span class="pr-trade" title="' + esc(p.trade || "") + '">' + esc(p.trade || "—") + "</span></td>" +
         '<td data-label="Tier">' + tierBadge(p.tier) + "</td>" +
-        '<td data-label="Website" class="pr-webcell">' + web + '<span class="pr-pills">' + issuePills(p) + "</span></td>" +
-        '<td data-label="Phone">' + phone + "</td>" +
+        '<td data-label="Website" class="pr-webcell" title="' + esc(il.full) + '"><span class="pr-webrow">' + web + il.badge + "</span>" + (showIss ? '<span class="pr-issues">' + esc(il.issues) + "</span>" : "") + "</td>" +
+        '<td data-label="Contact" class="pr-contact">' + contactCell(p) + "</td>" +
         '<td data-label="Outreach">' + statusSelect(p) + "</td>" +
-        '<td data-label="Notes"><button type="button" class="pr-note' + (notes ? " has" : "") + '" data-pr-notes="' + p.id + '" title="' + esc(notes || "Add notes") + '">' + (notes ? esc(notes.length > 60 ? notes.slice(0, 57) + "…" : notes) : "+ Add note") + "</button></td>" +
+        '<td data-label="Email / Notes"><div class="pr-acts"><button type="button" class="btn xs pr-email" data-pr-email="' + p.id + '" title="Create a draft email to ' + esc(p.business_name) + ' (nothing is sent)">Email</button>' +
+        '<button type="button" class="pr-note' + (notes ? " has" : "") + '" data-pr-notes="' + p.id + '" title="' + esc(notes || "Add notes") + '">' + (notes ? esc(notes.length > 40 ? notes.slice(0, 37) + "…" : notes) : "Note") + "</button></div></td>" +
         "</tr>";
     }
     function table(list) {
       if (!list.length) return '<div class="empty"><p>No prospects match these filters.</p></div>';
-      return '<table class="t pr-table"><thead><tr><th>Business</th><th>City / County</th><th>Trade</th><th>Tier</th><th>Website &amp; audit</th><th>Phone</th><th>Outreach</th><th>Notes</th></tr></thead><tbody>' + list.map(row).join("") + "</tbody></table>";
+      return '<table class="t pr-table"><thead><tr><th>Business</th><th>City / County</th><th>Trade</th><th>Tier</th><th>Website &amp; audit</th><th>Contact</th><th>Outreach</th><th>Email / Notes</th></tr></thead><tbody>' + list.map(row).join("") + "</tbody></table>";
     }
     function pager(d) {
       var pages = d.pages || 1, page = d.page || 1;
@@ -107,16 +130,15 @@
         kpi("Tier 4", s.tier4, "Solid websites", "ok") +
         kpi("Contacted", s.contacted, fmt((s.replied || 0)) + " replied · " + fmt(s.meeting || 0) + " meeting") +
         kpi("Won", s.won, "Became clients", "ok") +
-        '</div><section class="panel"><div class="toolbar pr-toolbar">' +
-        '<div class="tb-row"><label class="search">' + (o.searchIcon || "") + '<input id="prQ" type="search" placeholder="Search business, city, county, phone, CCB #, website, issues, notes" aria-label="Search prospects" value="' + esc(f.q) + '" autocomplete="off" spellcheck="false"></label><span class="tb-sp"></span>' +
-        '<button class="btn sm" type="button" id="prExport">Export CSV</button><button class="btn sm primary" type="button" id="prAdd">+ Add Prospect</button></div>' +
-        '<div class="tb-row pr-filters">' +
+        '</div><section class="panel pr-panel"><div class="toolbar pr-toolbar">' +
+        '<div class="tb-row pr-bar pr-filters"><label class="search">' + (o.searchIcon || "") + '<input id="prQ" type="search" placeholder="Search business, city, county, phone, email, CCB #, website, issues, notes" aria-label="Search prospects" value="' + esc(f.q) + '" autocomplete="off" spellcheck="false"></label>' +
         '<select id="prCounty" aria-label="County">' + opts(fa.counties, f.county, "All counties") + "</select>" +
         '<select id="prTrade" aria-label="Trade">' + opts(fa.trades, f.trade, "All trades") + "</select>" +
         '<select id="prSite" aria-label="Site status">' + opts(fa.site_statuses, f.site_status, "All site statuses") + "</select>" +
         '<select id="prOut" aria-label="Outreach status">' + opts(STATUSES.map(function (x) { return x[0]; }), f.outreach_status, "All outreach statuses", function (v) { return (STATUSES.find(function (x) { return x[0] === v; }) || [v, v])[1]; }) + "</select>" +
         '<select id="prSort" aria-label="Sort">' + SORTS.map(function (x) { return '<option value="' + x[0] + '"' + (f.sort === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select>" +
-        '<button class="btn sm ghost" type="button" id="prClear">Clear filters</button></div>' +
+        '<button class="btn sm ghost" type="button" id="prClear">Clear filters</button><span class="tb-sp"></span>' +
+        '<button class="btn sm" type="button" id="prExport">Export CSV</button><button class="btn sm primary" type="button" id="prAdd">+ Add Prospect</button></div>' +
         '<div class="tb-row">' + tierChips(s) + "</div></div>" +
         '<div class="tbl" id="prT">' + table(d.prospects || []) + "</div>" +
         '<div id="prP">' + pager(d) + "</div></section>";
@@ -211,6 +233,166 @@
       }).catch(function (e) { toast(e.message || String(e)); }).then(function () { var b = $("#prExport"); if (b) b.disabled = false; });
     }
 
+    // ---------- Email draft (never sends; Will reviews, edits, and sends from his own email app) ----------
+    var AUDIT_URL = "https://capraflo.com/audit/";
+    var TRADE_WORDS = { "Concrete / Masonry": "concrete and masonry", "Electrical": "electrical", "Excavation / Septic / Site": "excavation and septic", "General Contractor / Construction (trade not stated)": "construction", "General Contractor / Remodel / Building": "remodeling and building", "Gutters / Siding / Exteriors": "gutter and siding", "HVAC / Heating & Air": "heating and cooling", "Handyman / Home Repair": "handyman", "Landscaping / Tree Service": "landscaping and tree service", "Painting": "painting", "Plumbing": "plumbing", "Roofing": "roofing" };
+    function tradeWords(t) { t = String(t || "").trim(); if (!t) return ""; return TRADE_WORDS[t] || t.toLowerCase(); }
+    function hostOf2(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return String(u || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""); } }
+    function joinList(a) { return a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
+    // Turn the stored audit findings into plain, friendly phrases. Only findings that were actually recorded are used.
+    function issuePhrases(p) {
+      var txt = String(p.audit_issues || "") + " ; " + String(p.site_status || "");
+      var rules = [
+        [/does not load|NXDOMAIN|no A\/AAAA|empty reply/i, "the site listed for you doesn't load"],
+        [/Coming Soon|placeholder|parked|suspended|not published|SITE NOT FOUND|Site Currently Unavailable|HTTP 50\d/i, "the site listed for you is showing a placeholder, parked, or unavailable page"],
+        [/certificate invalid|certificate is for|security warning/i, "browsers show a security warning because of the site's SSL certificate"],
+        [/TLS error|HTTPS connection fails/i, "the secure (HTTPS) version of the site doesn't work"],
+        [/plain HTTP only/i, "the site isn't served over a secure HTTPS connection"],
+        [/HTTP does not redirect to HTTPS/i, "visitors who type the address without https aren't sent to the secure version"],
+        [/no mobile viewport/i, "the site isn't set up to fit phone screens"],
+        [/no tap-to-call/i, "there's no tap-to-call phone link on the homepage"],
+        [/no contact\/quote form/i, "there's no quote or contact form on the homepage"],
+        [/slow server response/i, "the site is slow to respond"],
+        [/older\/template site builder/i, "it's built on an older site-builder template"],
+        [/generic page title/i, "the page title is a generic \"Home\""],
+        [/missing <title>/i, "the homepage has no page title"],
+        [/no meta description/i, "there's no meta description for search results"],
+        [/no H1 heading/i, "there's no main heading (H1) on the homepage"],
+        [/table-based layout/i, "it uses an older table-based layout"],
+        [/Flash content/i, "it still uses Flash content"],
+        [/footer copyright year/i, "the footer copyright year is out of date"],
+        [/blogspot|wixsite|free site-builder subdomain/i, "it's on a free site-builder address rather than your own domain"],
+        [/\/contacts\/ URL returns/i, "the contact page link returns an error"]
+      ];
+      var out = [];
+      rules.forEach(function (r) { if (r[0].test(txt) && out.indexOf(r[1]) < 0) out.push(r[1]); });
+      // "isn't served over HTTPS" already covers the redirect note
+      if (out.indexOf("the secure (HTTPS) version of the site doesn't work") >= 0) out = out.filter(function (x) { return x !== "the site isn't served over a secure HTTPS connection"; });
+      if (out.indexOf("the site isn't served over a secure HTTPS connection") >= 0) out = out.filter(function (x) { return x !== "visitors who type the address without https aren't sent to the secure version"; });
+      if (out.indexOf("the site listed for you doesn't load") >= 0) out = out.filter(function (x) { return !/placeholder/.test(x); });
+      if (out.some(function (x) { return /doesn't load|placeholder/.test(x); })) out = out.filter(function (x) { return !/tap-to-call|quote or contact form|meta description|heading|copyright|page title/.test(x); });
+      return out;
+    }
+    function situation(p) {
+      var t = Number(p.tier), g = String(p.site_status_group || ""), st = String(p.site_status || "");
+      if (t === 1) return /social|facebook|directory/i.test(g + " " + st) || (safeUrl(p.facebook_url) && !safeUrl(p.website)) ? "social" : "nosite";
+      if (t === 2) return "broken";
+      if (t === 3) return "outdated";
+      return "solid";
+    }
+    function buildDraft(p) {
+      var name = String(p.business_name || "your business").trim();
+      var city = String(p.city || "").trim();
+      var tw = tradeWords(p.trade);
+      var where = city ? " in " + city : " on the Oregon Coast";
+      var site = safeUrl(p.website), host = site ? hostOf2(site) : "";
+      var fb = safeUrl(p.facebook_url);
+      var kind = situation(p);
+      var issues = issuePhrases(p);
+      var subject, body = [];
+      var searchFor = tw ? "search for " + tw + " help" + where : "search for a contractor" + where;
+      body.push("Hi " + name + " team,");
+      body.push("");
+      if (kind === "nosite") {
+        subject = "A website for " + name;
+        body.push("I'm Will with CapraFlo. I build websites for contractors on the Oregon Coast, and I was looking up " + (tw ? tw + " businesses" : "contractors") + where + ".");
+        body.push("");
+        body.push("I couldn't find a website for " + name + ". That means people who " + searchFor + " don't have a site of yours where they can see your work or request a quote.");
+        body.push("");
+        body.push("I can put together a clean, mobile-friendly site for you with your services, photos of your work, your phone number up front, and an easy way to request a quote. If you'd like, I can send over a free check of how " + name + " shows up online: " + AUDIT_URL);
+      } else if (kind === "social") {
+        subject = "A website of your own for " + name;
+        var fbWord = /group post/i.test(String(p.site_status)) ? "a Facebook group post" : /directory/i.test(String(p.site_status)) && !fb ? "a directory or social profile" : "a Facebook page";
+        body.push("I'm Will with CapraFlo. I build websites for contractors on the Oregon Coast, and I came across " + name + where + ".");
+        body.push("");
+        body.push("It looks like " + fbWord + " is the main place people find you online" + (fb ? " (" + fb + ")" : "") + ". That's a good start, but a Facebook page doesn't give you a website you own that shows up well when people " + searchFor + ", or that captures quote requests in one place.");
+        body.push("");
+        body.push("I can build you a simple site you own, with your services, photos of your work, your phone number up front, and a quote request form, and link it with your Facebook page. If you'd like, I can send over a free check of how " + name + " shows up online: " + AUDIT_URL);
+      } else if (kind === "broken") {
+        subject = "Your website" + (host ? " (" + host + ")" : "") + "";
+        body.push("I'm Will with CapraFlo. I build and fix websites for contractors on the Oregon Coast, and I was looking at " + (host ? host : "your website") + " for " + name + where + ".");
+        body.push("");
+        var hard = issues.filter(function (x) { return /doesn't load|placeholder/.test(x); });
+        if (hard.length) {
+          body.push("When I checked, " + joinList(hard) + ". Anyone who clicks through to see your work or ask for a quote hits a dead end.");
+        } else if (issues.length) {
+          body.push("When I checked, I noticed " + joinList(issues.slice(0, 4)) + ". That can make it harder for people on their phones to trust the site and get in touch.");
+        } else {
+          body.push("When I checked, the site had a problem loading or displaying properly (" + String(p.site_status || "see the free audit") + ").");
+        }
+        body.push("");
+        body.push("I can help get it fixed or rebuild it so it loads securely, works well on phones, and makes it easy to call or request a quote. Here's a free check of the site if you want the details: " + AUDIT_URL);
+      } else if (kind === "outdated") {
+        subject = "A few website ideas for " + name;
+        body.push("I'm Will with CapraFlo. I build and improve websites for contractors on the Oregon Coast, and I was looking at " + (host ? host : "your website") + " for " + name + where + ".");
+        body.push("");
+        if (issues.length) body.push("Your site is up and working, but I noticed " + joinList(issues.slice(0, 4)) + ". Small things like these can cost you calls and quote requests from people who are ready to hire.");
+        else body.push("Your site is up and working, but a few things could make it easier for visitors to call or request a quote.");
+        body.push("");
+        body.push("I can help tighten those up without starting over. Here's a free check of the site if you'd like to see what I saw: " + AUDIT_URL);
+      } else {
+        subject = "Your website for " + name;
+        body.push("I'm Will with CapraFlo. I build and improve websites for contractors on the Oregon Coast, and I came across " + (host ? host : "your website") + " for " + name + where + ".");
+        body.push("");
+        body.push("Your site looks to be in good shape. If you ever want a second set of eyes on ways to get more calls and quote requests from it, I'm happy to share a few ideas. You can also run a free check here: " + AUDIT_URL);
+      }
+      body.push("");
+      body.push("Would you be open to a quick chat?");
+      body.push("");
+      body.push("Thanks,");
+      body.push("Will Wiedenmann");
+      body.push("CapraFlo · https://capraflo.com");
+      var em = emailsOf(p);
+      return { to: em.join(", "), subject: subject, body: body.join("\n"), kind: kind, facebook: fb, phone: p.phone || "" };
+    }
+    function mailtoHref(to, subject, body) {
+      return "mailto:" + String(to || "").split(/,\s*/).map(encodeURIComponent).join(",") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+    }
+    function copyText(text, label) {
+      function fallback() {
+        var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.remove();
+        toast(ok ? label + " copied" : "Couldn't copy. Select the text and copy it.");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(label + " copied"); }, fallback);
+      else fallback();
+    }
+    function emailDialog(id) {
+      var p = findRow(id); if (!p) return;
+      var d = buildDraft(p);
+      var wrap = document.createElement("div");
+      wrap.className = "bl-modal";
+      var noEmail = !d.to;
+      var alt = [];
+      if (d.phone) alt.push("call " + esc(d.phone));
+      if (d.facebook) alt.push('<a href="' + esc(d.facebook) + '" target="_blank" rel="noopener noreferrer">message them on Facebook</a>');
+      wrap.innerHTML = '<form class="card bl-dlg pr-draft" role="dialog" aria-modal="true" aria-label="Email draft" novalidate onsubmit="return false"><h2>Email draft · ' + esc(p.business_name) + "</h2>" +
+        '<p class="pr-draft-note">Draft only. Nothing is sent from here. Edit anything below, then open it in your email app or copy it.</p>' +
+        '<div class="pr-to-row"><label class="pr-f">To<input name="to" type="text" value="' + esc(d.to) + '" placeholder="No email on file. Add one here" autocomplete="off" spellcheck="false"></label><button type="button" class="btn sm" data-copy="to" style="margin-bottom:10px">Copy</button></div>' +
+        (noEmail ? '<p class="pr-noemail">No email on file for ' + esc(p.business_name) + ". The draft is ready below" + (alt.length ? "; you could also " + alt.join(" or ") : "") + ".</p>" : "") +
+        '<div class="pr-subj-row"><label class="pr-f">Subject<input name="subject" type="text" value="' + esc(d.subject) + '" maxlength="200"></label><button type="button" class="btn sm" data-copy="subject" style="margin-bottom:10px">Copy subject</button></div>' +
+        '<label class="pr-f">Message<textarea name="body" rows="14">' + esc(d.body) + "</textarea></label>" +
+        '<div class="row"><button type="button" class="btn sm" data-copy="body">Copy body</button><button type="button" class="btn sm" data-copy="all">Copy all</button><span class="grow"></span>' +
+        '<button type="button" class="btn" data-x>Close</button><a class="btn primary" data-mailto href="' + esc(mailtoHref(d.to, d.subject, d.body)) + '">Open in email app</a></div></form>';
+      document.body.appendChild(wrap);
+      var form = wrap.querySelector("form"), lastEl = document.activeElement;
+      function close() { wrap.remove(); document.removeEventListener("keydown", onKey); if (lastEl && lastEl.focus) lastEl.focus(); }
+      function onKey(e) { if (e.key === "Escape") close(); }
+      document.addEventListener("keydown", onKey);
+      wrap.querySelector("[data-x]").onclick = close;
+      wrap.addEventListener("mousedown", function (e) { if (e.target === wrap) close(); });
+      function sync() { wrap.querySelector("[data-mailto]").href = mailtoHref(form.to.value.trim(), form.subject.value, form.body.value); }
+      ["to", "subject", "body"].forEach(function (n) { form[n].addEventListener("input", sync); });
+      wrap.querySelectorAll("[data-copy]").forEach(function (b) {
+        b.onclick = function () {
+          var k = b.getAttribute("data-copy");
+          if (k === "all") copyText("To: " + form.to.value.trim() + "\nSubject: " + form.subject.value + "\n\n" + form.body.value, "Draft");
+          else copyText(form[k].value, k === "to" ? "Recipient" : k === "subject" ? "Subject" : "Body");
+        };
+      });
+      form.subject.focus();
+    }
+
     function wireRows(view) {
       $$("[data-pr-status]", view).forEach(function (sel) {
         sel.onchange = function () {
@@ -226,6 +408,7 @@
         };
       });
       $$("[data-pr-notes]", view).forEach(function (b) { b.onclick = function () { notesDialog(view, b.getAttribute("data-pr-notes")); }; });
+      $$("[data-pr-email]", view).forEach(function (b) { b.onclick = function () { emailDialog(b.getAttribute("data-pr-email")); }; });
     }
     function paintKpis(view, s) {
       var k = $(".pr-kpis", view); if (!k || !s) return;

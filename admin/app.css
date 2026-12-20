@@ -398,3 +398,152 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
 .pr-edit{margin-bottom:0}
 .pr-note{white-space:nowrap;max-width:none}
 .pr-table td{vertical-align:top}
+
+
+/* ===== One-screen admin (Dec 2026): the window itself never scrolls on desktop; long content scrolls inside #view or the list ===== */
+@media (min-width: 901px) {
+  html, body { height: 100%; overflow: hidden; }
+  #app:not(.hidden) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  #sidebar { height: 100%; }
+  #main { height: 100%; min-height: 0; overflow: hidden; }
+  #topbar { flex: none; }
+  #view { flex: 1 1 auto; min-height: 0; max-width: none; overflow: auto; overscroll-behavior: contain; padding: 18px 28px 24px; }
+  #view table.t thead th { position: sticky; top: 0; z-index: 2; }
+  /* Shorter laptop screens: tighten KPIs and cards a little */
+  @media (max-height: 820px) {
+    #view { padding-top: 14px; }
+    .kpi { padding: 12px 18px 13px; }
+    .kpi-v { font-size: 25px; margin-top: 5px; }
+  }
+
+  /* Prospects: KPIs + filters fixed, rows scroll inside the table, pager stays at the bottom */
+  #view:has(> .pr-kpis) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 14px; }
+  #view > .pr-kpis { flex: none; }
+  #view > .pr-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .pr-panel > .toolbar { flex: none; }
+  .pr-panel > #prT { flex: 1 1 auto; min-height: 120px; overflow: auto; overscroll-behavior: contain; }
+  .pr-panel > #prP { flex: none; }
+}
+.pr-panel .pr-table thead th { position: sticky; top: 0; z-index: 2; }
+
+/* Compact Prospects strip, filters and rows */
+.pr-kpis { margin-bottom: 10px; }
+.pr-kpis .kpi { padding: 8px 16px 9px; }
+.pr-kpis .kpi-l { font-size: 12.5px; }
+.pr-kpis .kpi-v { font-size: 22px; margin-top: 3px; }
+.pr-kpis .kpi-s { font-size: 11.5px; margin-top: 2px; }
+.pr-toolbar { padding-top: 9px; padding-bottom: 9px; gap: 8px; }
+.pr-toolbar .search { flex: 1 1 260px; max-width: 420px; }
+.pr-toolbar .pr-filters select { min-width: 130px; max-width: 210px; height: 30px; }
+.pr-toolbar .tb-row { gap: 8px 10px; }
+.pr-toolbar .chipgroup { margin-left: 4px; }
+.pr-table td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
+.pr-table th { padding-top: 7px; padding-bottom: 7px; }
+.pr-table .pr-biz { max-width: 250px; }
+.pr-table .pr-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-meta { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-trade { display: inline-block; max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.pr-webcell { min-width: 200px; max-width: 320px; }
+.pr-webrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pr-webrow .pr-web { min-width: 0; }
+.pr-webrow .badge { height: 20px; font-size: 11.5px; flex: none; }
+.pr-issues { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; margin-top: 2px; }
+.pr-contact { min-width: 170px; line-height: 1.35; }
+.pr-contact .pr-tel, .pr-contact .pr-mail, .pr-contact .pr-fb { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.pr-contact .pr-mail, .pr-contact .pr-fb { font-size: 12px; }
+.pr-contact .pr-none { font-size: 12px; }
+.pr-status { min-width: 104px; padding: 3px 6px; }
+.pr-acts { display: flex; align-items: center; gap: 6px; }
+.pr-email { flex: none; }
+.pr-note { max-width: 120px !important; overflow: hidden; text-overflow: ellipsis; padding: 3px 7px; }
+.pr-pager { padding-top: 8px; padding-bottom: 8px; }
+
+/* Email draft dialog */
+.pr-draft { width: min(720px, 100%); }
+.pr-draft .pr-to-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: end; }
+.pr-draft .pr-subj-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: end; }
+.pr-draft label.pr-f { margin-bottom: 10px; }
+.pr-draft textarea { min-height: 260px; font-size: 13.5px; line-height: 1.5; }
+.pr-draft .pr-noemail { margin: -4px 0 10px; font-size: 12.5px; color: var(--warn-ink); background: var(--warn-soft); border: 1px solid #fedf89; border-radius: 7px; padding: 6px 10px; }
+.pr-draft .pr-draft-note { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); }
+.pr-draft .row .grow { flex: 1; }
+.pr-draft .pr-copyall { margin-right: auto; }
+@media (max-width: 900px) {
+  .pr-draft textarea { min-height: 220px; }
+  .pr-table .pr-biz, .pr-trade { max-width: none; }
+  .pr-issues { white-space: normal; max-width: none; }
+  .pr-acts { flex-wrap: wrap; }
+  .pr-contact .pr-mail, .pr-contact .pr-fb, .pr-contact .pr-tel { max-width: none; white-space: normal; }
+}
+
+
+/* Prospects table: fit all columns (including Contact and Email) without sideways scrolling on desktop */
+@media (min-width: 901px) {
+  .pr-table { table-layout: fixed; width: 100%; }
+  .pr-table th, .pr-table td { padding-left: 10px; padding-right: 10px; }
+  .pr-table th:first-child, .pr-table td:first-child { padding-left: 16px; }
+  .pr-table th:last-child, .pr-table td:last-child { padding-right: 16px; }
+  .pr-table th:nth-child(1) { width: 19%; }
+  .pr-table th:nth-child(2) { width: 12%; }
+  .pr-table th:nth-child(3) { width: 10%; }
+  .pr-table th:nth-child(4) { width: 6%; }
+  .pr-table th:nth-child(5) { width: 19%; }
+  .pr-table th:nth-child(6) { width: 15%; }
+  .pr-table th:nth-child(7) { width: 9%; }
+  .pr-table th:nth-child(8) { width: 10%; }
+  .pr-table .pr-biz, .pr-webcell { max-width: none; min-width: 0; }
+  .pr-place { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-trade { max-width: 100%; }
+  .pr-issues { max-width: 100%; }
+  .pr-contact { min-width: 0; }
+  .pr-contact .pr-tel, .pr-contact .pr-mail, .pr-contact .pr-fb { max-width: 100%; }
+  .pr-status { min-width: 0; width: 100%; max-width: 112px; }
+  .pr-acts { flex-wrap: nowrap; }
+  .pr-note { max-width: 80px !important; }
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  .pr-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .pr-kpis .kpi { padding-left: 12px; padding-right: 12px; }
+}
+.pr-cline { display: flex; align-items: baseline; gap: 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+.pr-cline .pr-mail, .pr-cline .pr-fb, .pr-cline .pr-none { display: inline; flex: 0 1 auto; min-width: 0; }
+.pr-cline .pr-fb { flex: none; }
+.pr-sep { color: var(--muted-2); font-size: 12px; }
+.pr-web { white-space: nowrap; }
+.pr-webrow .pr-web { flex: 0 1 auto; }
+.pr-table td { padding-top: 6px; padding-bottom: 6px; }
+@media (min-width: 901px) {
+  .pr-table th:nth-child(1) { width: 19%; }
+  .pr-table th:nth-child(2) { width: 11%; }
+  .pr-table th:nth-child(3) { width: 9%; }
+  .pr-table th:nth-child(4) { width: 6%; }
+  .pr-table th:nth-child(5) { width: 22%; }
+  .pr-table th:nth-child(6) { width: 15%; }
+  .pr-table th:nth-child(7) { width: 8.5%; }
+  .pr-table th:nth-child(8) { width: 9.5%; }
+  .pr-toolbar .search { flex: 1 1 200px; min-width: 170px; }
+  .pr-toolbar .pr-filters select { min-width: 110px; max-width: 190px; }
+}
+.pr-cline .pr-none, .pr-cline .pr-mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-cline .pr-none { flex: 0 1 auto; }
+.pr-sep { flex: none; padding: 0 2px; }
+.pr-note { min-width: 0; flex: 0 1 auto; }
+@media (min-width: 901px) {
+  .pr-table th:nth-child(1) { width: 18%; }
+  .pr-table th:nth-child(2) { width: 11%; }
+  .pr-table th:nth-child(3) { width: 8.5%; }
+  .pr-table th:nth-child(4) { width: 6%; }
+  .pr-table th:nth-child(5) { width: 21%; }
+  .pr-table th:nth-child(6) { width: 15.5%; }
+  .pr-table th:nth-child(7) { width: 9%; }
+  .pr-table th:nth-child(8) { width: 11%; }
+  .pr-status { padding-left: 4px; padding-right: 2px; font-size: 12px; }
+}
+.pr-acts .pr-email, .pr-acts .pr-note { flex: none; }
+@media (min-width: 901px) {
+  .pr-table th, .pr-table td { padding-left: 8px; padding-right: 8px; }
+  .pr-table th:first-child, .pr-table td:first-child { padding-left: 14px; }
+  .pr-table th:last-child, .pr-table td:last-child { padding-right: 12px; }
+  .pr-toolbar .pr-filters select { max-width: 170px; }
+  .pr-toolbar .search { flex-basis: 180px; }
+}
