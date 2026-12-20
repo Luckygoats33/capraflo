@@ -63,11 +63,13 @@
     }
     function telHref(ph) { var d = String(ph || "").replace(/[^\d+]/g, ""); return d ? "tel:" + d : ""; }
 
+    var IC_PAGE = '<svg class="pr-ci" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 1.5h5.2L12.5 4.8V14.5H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 1.7V5h3.3M6 8h4.5M6 10.5h4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+    var IC_FORM = '<svg class="pr-ci" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 6.3h6.4M4.8 8.6h6.4M4.8 10.8h3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
     function emailsOf(p) { return String(p.email || "").split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
     function contactCell(p) {
       var tel = telHref(p.phone), out = "";
-      out += p.phone ? (tel ? '<a class="pr-tel" href="' + esc(tel) + '">' + esc(p.phone) + "</a>" : '<span class="pr-tel">' + esc(p.phone) + "</span>") : '<span class="muted pr-none">No phone</span>';
       var em = emailsOf(p);
+      var top = '';
       var EM = em.length ? '<a class="pr-mail" href="mailto:' + esc(em.join(",")) + '" title="' + esc(String(p.email)) + '">' + esc(em[0]) + (em.length > 1 ? " +" + (em.length - 1) : "") + "</a>" : '<span class="muted pr-none" title="No email on file">No email</span>';
       var fb = safeUrl(p.facebook_url);
       out += '<span class="pr-cline">';
@@ -75,10 +77,11 @@
       if (fb) out += '<span class="pr-sep"> · </span><a class="pr-fb" href="' + esc(fb) + '" target="_blank" rel="noopener noreferrer" title="' + esc(fb) + '">Facebook</a>';
       out += "</span>";
       var cp = safeUrl(p.contact_page), cf = safeUrl(p.contact_form_url), links = [];
-      if (cp) links.push('<a class="pr-cp" href="' + esc(cp) + '" target="_blank" rel="noopener noreferrer" title="' + esc(cp) + '">Contact page</a>');
-      if (cf && cf !== cp) links.push('<a class="pr-cf" href="' + esc(cf) + '" target="_blank" rel="noopener noreferrer" title="' + esc(cf) + '">Contact form</a>');
-      if (links.length) out += '<span class="pr-cline pr-clinks">' + links.join('<span class="pr-sep"> · </span>') + "</span>";
-      return out;
+      if (cp) links.push('<a class="pr-cp" href="' + esc(cp) + '" target="_blank" rel="noopener noreferrer" title="Contact page: ' + esc(cp) + '" aria-label="Contact page">' + IC_PAGE + '</a>');
+      if (cf && cf !== cp) links.push('<a class="pr-cf" href="' + esc(cf) + '" target="_blank" rel="noopener noreferrer" title="Contact form: ' + esc(cf) + '" aria-label="Contact form">' + IC_FORM + '</a>');
+      top = '<span class="pr-cline pr-topline">' + (p.phone ? (tel ? '<a class="pr-tel" href="' + esc(tel) + '">' + esc(p.phone) + "</a>" : '<span class="pr-tel">' + esc(p.phone) + "</span>") : '<span class="muted pr-none">No phone</span>') +
+        (links.length ? '<span class="pr-clinks">' + links.join('') + "</span>" : "") + "</span>";
+      return top + out;
     }
     function issueLine(p) {
       var g = p.site_status_group || "";

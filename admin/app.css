@@ -548,6 +548,15 @@ i.e4,i.e5{width:7px;height:7px;border-radius:2px;display:inline-block}i.e4{backg
   .pr-toolbar .search { flex-basis: 180px; }
 }
 
-/* Prospects Contact column: contact page / contact form links */
-.pr-contact .pr-clinks { flex-wrap: wrap; white-space: normal; overflow: visible; }
-.pr-contact .pr-clinks a { display: inline; flex: none; font-size: 12px; white-space: nowrap; }
+/* Prospects Contact column: short Contact page / Contact form links sit on the phone line so rows stay compact */
+.pr-contact .pr-topline { align-items: baseline; }
+.pr-contact .pr-topline .pr-tel, .pr-contact .pr-topline .pr-none { flex: 0 1 auto; min-width: 0; }
+.pr-contact .pr-clinks { flex: none; margin-left: auto; padding-left: 4px; white-space: nowrap; }
+.pr-contact .pr-clinks a { display: inline-flex; align-items: center; vertical-align: -2px; font-size: 12px; white-space: nowrap; }
+.pr-contact .pr-clinks .pr-ci { display: block; }
+@media (min-width: 901px) {
+  .pr-table th:nth-child(1) { width: 17%; }
+  .pr-table th:nth-child(5) { width: 19.5%; }
+  .pr-table th:nth-child(6) { width: 18%; }
+}
+.pr-contact .pr-clinks a + a { margin-left: 5px; }
