@@ -103,6 +103,7 @@ table.t tbody tr{transition:background .12s}table.t tbody tr:hover td{background
 table.t tr.click{cursor:pointer}
 .card > table.t{margin:0 -20px -20px;width:calc(100% + 40px);border-top:1px solid var(--line)}
 .card h2 + table.t{margin-top:4px}
+#seoCard table.t td:first-child,#seoCard table.t th:first-child{white-space:nowrap;width:18%}
 th.r,td.r{text-align:right}
 .chev{width:36px;color:var(--muted-2)}tr:hover .chev{color:var(--ink)}
 .cell-site{display:flex;align-items:center;gap:12px;min-width:0}.cs-t{display:flex;flex-direction:column;min-width:0}
