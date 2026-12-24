@@ -650,10 +650,27 @@
   }
   function link(url, text) { return '<a href="' + R.esc(url) + '" target="_blank" rel="noopener">' + R.esc(text || url) + "</a>"; }
 
+  function demoSiteDetail(s) {
+    return {
+      site: s,
+      hosting: { pages_project: s.id, preview_url: "https://" + s.id + ".pages.dev/", live_domain: s.domain, live_url: "https://" + s.domain + "/", worker: { name: null, note: "Demo", healthy: true }, d1: { name: s.id, id: "demo" }, dns: { host: "Cloudflare DNS", ns: [] }, preview_status: 200, live_status: 200, live_server: "cloudflare", live_on_cloudflare: true },
+      hosting_live: { domain: s.domain, web_host: "Cloudflare Pages", dns_host: "Cloudflare DNS", ns: [], a: [] },
+      email: { service_binding: true, from: "noreply@" + s.domain, mode: "demo", mode_label: "routing", recipients: "leads@" + s.domain, spam_filter: null, lead_total: 0, spam_total: 0, recent_leads: [], recent_email: [] },
+      analytics: { preview: { status: 200, scripts_scanned: 0, essential: [], other: [] }, live: { status: 200, scripts_scanned: 0, essential: [], other: [] }, notes: {} },
+      commerce: { kind: "lead-gen", summary: "Demo site.", counts: {}, extra: null, forms: { preview: 0, live: 0, pages: [] }, integrations: [] },
+      quick: { live_url: "https://" + s.domain + "/", preview_url: "https://" + s.id + ".pages.dev/", settings_hash: "#/settings/" + s.id, admin_login_url: null, own_admin: { exists: false }, cf: { pages: "#", d1: "#", email: "#" } },
+      seo: { status: "fail", fail_count: 1, warn_count: 1, checked_at: new Date().toISOString(), mode: "full", note: "Read-only. This check does not change the client site.", findings: [
+        { id: "preview_noindex", status: "fail", detail: "Preview https://" + s.id + ".pages.dev/ is indexable (no X-Robots-Tag noindex). *.pages.dev copies must send X-Robots-Tag: noindex." },
+        { id: "canonicals", status: "warn", detail: "Demo warning: a relative canonical would be reported here." },
+        { id: "live_indexable", status: "pass", detail: "Custom domain homepage is indexable." }
+      ] }
+    };
+  }
   function siteDetail(view, id) {
     var s = state.sites.find(function (x) { return x.id === id; });
     if (!s) { view.innerHTML = '<p class="muted">That site is not on your account.</p>'; return; }
     $("#pageTitle").textContent = s.name;
+    if (DEMO) { drawSiteDetail(view, demoSiteDetail(s)); return; }
     view.innerHTML = '<p><a href="#/sites">Back to Live Sites</a></p><div class="card"><p class="muted">Reading ' + R.esc(s.name) + " live from Cloudflare…</p></div>";
     api("/api/admin/site-detail?site_id=" + encodeURIComponent(id)).then(function (d) { drawSiteDetail(view, d); }).catch(function (e) { view.innerHTML = '<p><a href="#/sites">Back to Live Sites</a></p><div class="card"><p class="muted">' + R.esc(e.message || "Could not load this site.") + "</p></div>"; });
   }
@@ -712,6 +729,8 @@
       ["Leads / spam held", (em.lead_total != null ? em.lead_total : 0) + " leads · " + (em.spam_total || 0) + " spam"],
     ]) + "</div></div>";
 
+    out += seoCard(s, d.seo);
+
     function trackCol(t, label) {
       return '<td data-label="' + label + '">' + (t.status >= 200 && t.status < 400 ? "" : '<span class="warn-t">Could not read page (HTTP ' + R.esc(t.status) + ")</span><br>") + t.essential.map(function (e) { return (e.detected ? '<span class="ok-t">✓ ' + R.esc(e.id || "installed") + '</span> <span class="muted">' + R.esc(e.where) + "</span>" : '<span class="muted">Not detected</span>'); }).join("<br>") + "</td>";
     }
@@ -739,6 +758,27 @@
       (q.cf.worker ? '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.worker) + '">Cloudflare Worker</a>' : "") + '<a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.pages) + '">Cloudflare Pages</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.d1) + '">Cloudflare D1</a><a class="btn" target="_blank" rel="noopener" href="' + R.esc(q.cf.email) + '">Email Service</a></div></div>';
     view.innerHTML = out;
     $$("[data-jump]", view).forEach(function (a) { a.onclick = function () { if (state.actor.isOwner) state.active = a.getAttribute("data-jump"); }; });
+    var runBtn = $("#seoRun", view);
+    if (runBtn) runBtn.onclick = function () {
+      runBtn.disabled = true;
+      runBtn.textContent = "Checking…";
+      var done = function (seo) { d.seo = seo; drawSiteDetail(view, d); };
+      if (DEMO) { done(demoSiteDetail(s).seo); return; }
+      api("/api/admin/seo-check", { method: "POST", body: { site_id: s.id } }).then(function (r) { done(r.result); toast(r.result && r.result.status === "pass" ? "SEO check passed" : "SEO check finished"); }).catch(function (e) { runBtn.disabled = false; runBtn.textContent = "Run SEO check"; toast(e.message || String(e)); });
+    };
+  }
+
+  function seoCard(s, seo) {
+    var html = '<div class="card" id="seoCard"><h2>SEO indexing checks</h2><p class="muted">Read-only. These checks report Search Console risks and never change the client site. *.pages.dev previews must send X-Robots-Tag: noindex; the custom domain must stay indexable.</p>';
+    html += '<div class="actions"><button class="btn primary" type="button" id="seoRun">Run SEO check</button></div>';
+    if (!seo) return html + '<p class="muted">No check has been stored yet. Run one now, or wait for the scheduled check.</p></div>';
+    var tone = seo.status === "pass" ? "ok-t" : seo.status === "warn" ? "warn-t" : "bad-t";
+    html += '<p><span class="' + tone + '">' + R.esc((seo.status || "unknown").toUpperCase()) + "</span> · " + (seo.fail_count || 0) + " fail · " + (seo.warn_count || 0) + " warn · " + R.esc(seo.mode || "") + (seo.checked_at ? " · " + R.esc(dt(seo.checked_at)) : "") + "</p>";
+    html += '<table class="t"><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>' + (seo.findings || []).map(function (f) {
+      var cls = f.status === "pass" ? "ok-t" : f.status === "fail" ? "bad-t" : f.status === "warn" ? "warn-t" : "muted";
+      return "<tr><td>" + R.esc(String(f.id || "").replace(/_/g, " ")) + '</td><td class="' + cls + '">' + R.esc(f.status) + "</td><td>" + R.esc(f.detail || "") + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+    return html;
   }
 
   function loadDevSites(force) {
